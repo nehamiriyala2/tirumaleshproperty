@@ -8,7 +8,7 @@ import { telHref, whatsappHref } from "@/lib/format";
 import { useT } from "@/lib/i18n/client";
 import { WhatsAppIcon } from "../BrandIcons";
 
-type Fields = { name: string; phone: string; ventureSlug: string; plot: string; message: string; website: string };
+type Fields = { name: string; phone: string; ventureSlug: string; plot: string; visitDate: string; message: string; website: string };
 type Errors = Partial<Record<keyof Fields, string>>;
 type Status = { kind: "idle" } | { kind: "sending" } | { kind: "ok" } | { kind: "error"; msg: string };
 
@@ -23,6 +23,9 @@ export default function EnquiryForm({
   phone,
   whatsapp,
   companyName,
+  initialPlot = "",
+  listenForPlot = true,
+  variant = "card",
 }: {
   ventures: VentureOption[];
   /** When set, the form is for this venture only (no venture select). */
@@ -30,15 +33,24 @@ export default function EnquiryForm({
   phone: string | null;
   whatsapp: string | null;
   companyName: string;
+  /** Pre-filled plot number (e.g. from a plot hotspot). */
+  initialPlot?: string;
+  /** Respond to ENQUIRE_PLOT_EVENT (the inline form does; modal copies don't). */
+  listenForPlot?: boolean;
+  /** "card" = white rounded card; "plain" = no outer card (inside a modal). */
+  variant?: "card" | "plain";
 }) {
   const uid = useId();
   const { t } = useT();
   const pathname = usePathname();
-  const [f, setF] = useState<Fields>({ name: "", phone: "", ventureSlug: fixedVenture?.slug ?? "", plot: "", message: "", website: "" });
+  const [f, setF] = useState<Fields>({ name: "", phone: "", ventureSlug: fixedVenture?.slug ?? "", plot: initialPlot, visitDate: "", message: "", website: "" });
+  const [minDate, setMinDate] = useState<string>();
+  useEffect(() => setMinDate(new Date().toLocaleDateString("en-CA")), []);
   const [errors, setErrors] = useState<Errors>({});
   const [status, setStatus] = useState<Status>({ kind: "idle" });
 
   useEffect(() => {
+    if (!listenForPlot) return;
     const onPlot = (e: Event) => {
       const plot = (e as CustomEvent<string>).detail;
       setF((s) => ({ ...s, plot }));
@@ -47,7 +59,7 @@ export default function EnquiryForm({
     };
     window.addEventListener(ENQUIRE_PLOT_EVENT, onPlot);
     return () => window.removeEventListener(ENQUIRE_PLOT_EVENT, onPlot);
-  }, [uid]);
+  }, [uid, listenForPlot]);
 
   const set = (k: keyof Fields) => (e: { target: { value: string } }) => {
     setF((s) => ({ ...s, [k]: e.target.value }));
@@ -58,7 +70,7 @@ export default function EnquiryForm({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const payload = { ...f, kind: "enquiry" as const, sourcePath: pathname };
+    const payload = { ...f, kind: "enquiry" as const, source: "enquiry" as const, sourcePath: pathname };
     const parsed = enquirySchema.safeParse(payload);
     if (!parsed.success) {
       const errs: Errors = {};
@@ -81,7 +93,7 @@ export default function EnquiryForm({
         return;
       }
       setStatus({ kind: "ok" });
-      setF((s) => ({ ...s, name: "", phone: "", plot: "", message: "" }));
+      setF((s) => ({ ...s, name: "", phone: "", plot: "", visitDate: "", message: "" }));
     } catch {
       setStatus({ kind: "error", msg: t("form.errorNetwork") });
     }
@@ -92,6 +104,7 @@ export default function EnquiryForm({
     ventureName ? `I am interested in ${ventureName}${f.plot ? `, plot ${f.plot}` : ""}.` : "I would like to know about your plots.",
     f.name && `Name: ${f.name}`,
     f.phone && `Mobile: ${f.phone}`,
+    f.visitDate && `Site visit: ${f.visitDate}`,
     f.message,
   ]
     .filter(Boolean)
@@ -101,7 +114,7 @@ export default function EnquiryForm({
 
   if (status.kind === "ok") {
     return (
-      <div role="status" className="flex flex-col items-center rounded-3xl bg-white p-8 text-center sm:p-10">
+      <div role="status" className={`flex flex-col items-center text-center ${variant === "card" ? "rounded-3xl bg-white p-8 sm:p-10" : "py-6"}`}>
         <span className="flex size-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
           <CircleCheck className="size-9" aria-hidden />
         </span>
@@ -130,7 +143,7 @@ export default function EnquiryForm({
   });
 
   return (
-    <form onSubmit={submit} noValidate className="rounded-3xl bg-white p-6 sm:p-8">
+    <form onSubmit={submit} noValidate className={variant === "card" ? "rounded-3xl bg-white p-6 sm:p-8" : ""}>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor={`${uid}-name`} className={label}>
@@ -187,6 +200,13 @@ export default function EnquiryForm({
           </label>
           <input {...aria("plot")} className="field" value={f.plot} onChange={set("plot")} placeholder="e.g. 11" />
           {err("plot")}
+        </div>
+        <div>
+          <label htmlFor={`${uid}-visitDate`} className={label}>
+            {t("form.visitDate")} <span className="font-normal text-muted">({t("form.optional")})</span>
+          </label>
+          <input {...aria("visitDate")} type="date" className="field" min={minDate} value={f.visitDate} onChange={set("visitDate")} />
+          {err("visitDate")}
         </div>
         <div className="sm:col-span-2">
           <label htmlFor={`${uid}-message`} className={label}>

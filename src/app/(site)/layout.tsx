@@ -7,6 +7,7 @@ import { ViewerProvider } from "@/components/viewer/Viewer";
 import Header from "@/components/site/Header";
 import Footer from "@/components/site/Footer";
 import FloatingActions from "@/components/site/FloatingActions";
+import { statusColorCss } from "@/lib/status-colors";
 
 export async function generateMetadata(): Promise<Metadata> {
   const s = await getSettings();
@@ -65,6 +66,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
 
   return (
     <LangProvider lang={lang}>
+      <style dangerouslySetInnerHTML={{ __html: statusColorCss(settings.statusColors) }} />
       <ViewerProvider>
         <a
           href="#main"

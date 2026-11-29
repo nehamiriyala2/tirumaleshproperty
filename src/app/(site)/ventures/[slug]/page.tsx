@@ -1,25 +1,13 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import {
-  BadgeCheck,
-  Building2,
-  ChevronRight,
-  Download,
-  FileText,
-  IndianRupee,
-  LandPlot,
-  Layers,
-  MapPin,
-  Navigation,
-  Phone,
-  Ruler,
-  Sparkles,
-} from "lucide-react";
+import { BadgeCheck, ChevronRight, Download, FileText, MapPin, Navigation, Phone } from "lucide-react";
 import { getPublishedVentures, getSettings, getVentureBySlug } from "@/lib/queries";
 import { getT } from "@/lib/i18n/server";
 import { fill } from "@/lib/i18n/dictionary";
 import { AmenityIcon } from "@/lib/amenity-icons";
+import { WhyIcon } from "@/lib/why-icons";
 import {
   DOCUMENT_TYPE_LABEL,
   PRICE_UNIT_LABEL,
@@ -30,14 +18,17 @@ import {
   whatsappHref,
 } from "@/lib/format";
 import { SITE_URL, absoluteUrl } from "@/lib/site-url";
+import type { ImageDTO } from "@/lib/types";
 import Reveal from "@/components/Reveal";
 import { WhatsAppIcon } from "@/components/BrandIcons";
 import { paragraphs } from "@/components/home/About";
 import { SaleStatusPill } from "@/components/ventures/VentureBits";
-import VentureGallery from "@/components/ventures/VentureGallery";
-import PlotAvailability from "@/components/ventures/PlotAvailability";
-import LayoutExplorer from "@/components/viewer/LayoutExplorer";
 import EnquirySection from "@/components/enquiry/EnquirySection";
+import SectionNav, { type NavItem } from "@/components/ventures/microsite/SectionNav";
+import HeroSlider from "@/components/ventures/microsite/HeroSlider";
+import StatValue from "@/components/ventures/microsite/StatValue";
+import PlotExplorer from "@/components/ventures/microsite/PlotExplorer";
+import MicrositeModals, { BrochureButton, EnquireButton } from "@/components/ventures/microsite/modals";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -63,17 +54,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-function Section({ id, title, icon, children, className = "" }: { id: string; title: string; icon: React.ReactNode; children: React.ReactNode; className?: string }) {
+const HERO_ORDER: Record<ImageDTO["type"], number> = { COVER: 0, GALLERY: 1, SITE_PHOTO: 2, BROCHURE: 3, LAYOUT: 9 };
+
+function Head({ eyebrow, title, id, tone = "light", children }: { eyebrow: string; title: string; id: string; tone?: "light" | "dark"; children?: React.ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className={`scroll-mt-28 ${className}`}>
-      <Reveal>
-        <h2 id={`${id}-title`} className="flex items-center gap-3 text-2xl font-semibold text-navy-950 sm:text-3xl">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-navy-900 text-gold-400">{icon}</span>
-          {title}
-        </h2>
-      </Reveal>
-      <div className="mt-6">{children}</div>
-    </section>
+    <Reveal className="max-w-3xl">
+      <p className="eyebrow">{eyebrow}</p>
+      <h2 id={id} className={`mt-3 text-3xl font-semibold leading-tight sm:text-4xl ${tone === "dark" ? "text-white" : "text-navy-950"}`}>
+        {title}
+      </h2>
+      {children && <div className={`mt-4 text-lg leading-relaxed ${tone === "dark" ? "text-navy-100/85" : "text-muted"}`}>{children}</div>}
+    </Reveal>
   );
 }
 
@@ -82,31 +73,40 @@ export default async function VentureDetailPage({ params }: Props) {
   const [v, settings, all, { t, lang }] = await Promise.all([getVentureBySlug(slug), getSettings(), getPublishedVentures(), getT()]);
   if (!v) notFound();
 
-  const photos = v.images.filter((i) => i.type !== "LAYOUT");
-  const ordered = [...photos.filter((i) => i.type === "COVER"), ...photos.filter((i) => i.type !== "COVER")];
+  const slides = v.images.filter((i) => i.type !== "LAYOUT").sort((a, b) => HERO_ORDER[a.type] - HERO_ORDER[b.type]);
   const layouts = v.images.filter((i) => i.type === "LAYOUT");
   const c = v.plotCounts;
   const approval = [v.approvalType, v.approvalNumber].filter(Boolean).join(" · ");
   const totalPlots = v.totalPlots ?? (c.total || null);
   const longParas = paragraphs(v.longDescription);
   const mapQuery = v.address || (v.location ? `${v.location}, Andhra Pradesh` : null);
-  const embed = mapsEmbedUrl({ lat: v.latitude, lng: v.longitude, query: mapQuery });
+  const embed = v.mapEmbedUrl || mapsEmbedUrl({ lat: v.latitude, lng: v.longitude, query: mapQuery });
   const directions = mapsDirectionsUrl({ lat: v.latitude, lng: v.longitude, link: v.mapLink, query: mapQuery });
-  const waMsg = `Hello ${settings.companyName}, I am interested in ${v.name}. Please share details and availability.`;
-  const wa = whatsappHref(settings.whatsapp, waMsg);
+  const wa = whatsappHref(settings.whatsapp, `Hello ${settings.companyName}, I am interested in ${v.name}. Please share details and availability.`);
   const tel = telHref(settings.phone);
+  const venture = { slug: v.slug, name: v.name };
 
   const facts = [
-    v.location || v.address
-      ? { icon: <MapPin className="size-4" />, label: t("venture.location"), value: [v.location, v.address].filter(Boolean).join(" — ") }
-      : null,
-    { icon: <IndianRupee className="size-4" />, label: t("venture.price"), value: v.priceText ?? t("venture.priceOnRequest") },
-    v.priceUnit ? { icon: <Ruler className="size-4" />, label: t("venture.priceUnit"), value: PRICE_UNIT_LABEL[v.priceUnit] } : null,
-    v.plotSizeRange ? { icon: <LandPlot className="size-4" />, label: t("venture.plotSizes"), value: v.plotSizeRange } : null,
-    approval ? { icon: <BadgeCheck className="size-4" />, label: t("venture.approval"), value: approval } : null,
-    totalPlots ? { icon: <Layers className="size-4" />, label: t("venture.totalPlots"), value: String(totalPlots) } : null,
-    c.total > 0 ? { icon: <Sparkles className="size-4" />, label: t("venture.availablePlots"), value: String(c.AVAILABLE) } : null,
-  ].filter((x): x is { icon: React.JSX.Element; label: string; value: string } => !!x);
+    v.priceUnit ? { label: t("venture.priceUnit"), value: PRICE_UNIT_LABEL[v.priceUnit] } : null,
+    v.plotSizeRange ? { label: t("venture.plotSizes"), value: v.plotSizeRange } : null,
+    approval ? { label: t("venture.approval"), value: approval } : null,
+    totalPlots ? { label: t("venture.totalPlots"), value: String(totalPlots) } : null,
+    c.total > 0 ? { label: t("venture.availablePlots"), value: String(c.AVAILABLE) } : null,
+    v.address ? { label: t("venture.address"), value: v.address } : null,
+  ].filter((x): x is { label: string; value: string } => !!x);
+
+  const hasBrochureSection = !!v.brochure || v.documents.length > 0;
+  const hasLocation = !!(v.locationText || v.nearby.length || embed);
+  const hasAbout = v.stats.length > 0 || longParas.length > 0 || facts.length > 0;
+
+  const nav: NavItem[] = [
+    { id: "overview", label: t("micro.nav.overview") },
+    ...(hasBrochureSection ? [{ id: "brochure", label: t("micro.nav.brochure") }] : []),
+    ...(hasLocation ? [{ id: "location", label: t("micro.nav.location") }] : []),
+    ...(v.amenities.length ? [{ id: "amenities", label: t("micro.nav.amenities") }] : []),
+    { id: "plots", label: t("micro.nav.plots") },
+    { id: "enquire", label: t("micro.nav.enquire") },
+  ];
 
   const placeJsonLd = {
     "@context": "https://schema.org",
@@ -122,32 +122,40 @@ export default async function VentureDetailPage({ params }: Props) {
       addressRegion: "Andhra Pradesh",
       addressCountry: "IN",
     },
-    ...(v.latitude != null && v.longitude != null
-      ? { geo: { "@type": "GeoCoordinates", latitude: v.latitude, longitude: v.longitude } }
-      : {}),
+    ...(v.latitude != null && v.longitude != null ? { geo: { "@type": "GeoCoordinates", latitude: v.latitude, longitude: v.longitude } } : {}),
     ...(v.mapLink ? { hasMap: v.mapLink } : {}),
   };
 
   return (
     <>
-      {/* (a) Hero */}
-      <section className="relative overflow-hidden bg-navy-950 pb-12 pt-8 text-white sm:pb-16 sm:pt-10">
-        <div className="bg-blueprint absolute inset-0 opacity-60" aria-hidden />
-        <div className="container-x relative">
-          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm text-navy-100/80">
-            <Link href="/" className="hover:text-gold-300">{t("nav.home")}</Link>
-            <ChevronRight className="size-3.5" aria-hidden />
-            <Link href="/ventures" className="hover:text-gold-300">{t("nav.ventures")}</Link>
-            <ChevronRight className="size-3.5" aria-hidden />
-            <span className="text-gold-300" aria-current="page">{v.name}</span>
-          </nav>
+      <SectionNav items={nav} />
 
-          <div className="mt-6 grid gap-8 lg:grid-cols-12 lg:gap-10">
-            <div className="lg:col-span-7">
-              <VentureGallery images={ordered} name={v.name} />
-            </div>
-            <div className="lg:col-span-5">
-              <div className="flex flex-wrap items-center gap-2">
+      {/* 1. Hero */}
+      <section id="overview" aria-label={v.name} className="scroll-mt-36 bg-navy-950 text-white">
+        <div className="relative">
+          <div className="relative h-[52vh] min-h-[300px] max-h-[760px] bg-[#0b1a3d] lg:h-[80vh]">
+            {slides.length ? (
+              <HeroSlider images={slides} name={v.name} />
+            ) : (
+              <div className="bg-blueprint absolute inset-0 flex flex-col items-center justify-center gap-4 bg-gradient-to-br from-navy-900 via-navy-950 to-[#0b1a3d] p-6 text-center lg:items-end lg:pr-[12%]">
+                <span className="flex size-20 items-center justify-center rounded-3xl border border-gold-500/40 bg-white/5 text-gold-400">
+                  <MapPin className="size-9" aria-hidden />
+                </span>
+                <span className="max-w-sm font-display text-2xl text-white/90">{v.location ?? v.name}</span>
+                <span className="text-sm text-navy-100/70">{t("venture.noPhotos")}</span>
+              </div>
+            )}
+            <div className="pointer-events-none absolute inset-y-0 left-0 hidden w-[58%] bg-gradient-to-r from-navy-950 via-navy-950/85 to-transparent lg:block" aria-hidden />
+          </div>
+
+          <div className="container-x relative py-8 lg:pointer-events-none lg:absolute lg:inset-0 lg:flex lg:items-center lg:py-0">
+            <div className="lg:pointer-events-auto lg:max-w-xl">
+              <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm text-navy-100/80">
+                <Link href="/" className="hover:text-gold-300">{t("nav.home")}</Link>
+                <ChevronRight className="size-3.5" aria-hidden />
+                <Link href="/ventures" className="hover:text-gold-300">{t("nav.ventures")}</Link>
+              </nav>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
                 <SaleStatusPill status={v.saleStatus} />
                 {v.isTuda && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-gold-500 px-3 py-1 text-xs font-bold text-navy-950">
@@ -155,139 +163,192 @@ export default async function VentureDetailPage({ params }: Props) {
                   </span>
                 )}
               </div>
-              <h1 className="mt-4 text-4xl font-semibold leading-tight sm:text-5xl">{v.name}</h1>
+              <h1 className="mt-4 text-4xl font-semibold leading-[1.1] sm:text-5xl xl:text-6xl">{v.name}</h1>
               {v.location && (
                 <p className="mt-3 flex items-start gap-2 text-lg text-navy-100/90">
                   <MapPin className="mt-1 size-5 shrink-0 text-gold-400" aria-hidden /> {v.location}
                 </p>
               )}
-              {v.shortDescription && <p className="mt-5 leading-relaxed text-navy-100/85">{v.shortDescription}</p>}
-
-              <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.05] p-5">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-navy-100/70">{t("venture.price")}</p>
-                <p className="mt-1 font-display text-3xl font-semibold text-gold-400">{v.priceText ?? t("venture.priceOnRequest")}</p>
-                {c.total > 0 && (
-                  <p className="mt-2 text-sm text-navy-100/85">
-                    {fill(t("venture.availableOf"), { a: c.AVAILABLE, b: totalPlots ?? c.total })}
-                  </p>
-                )}
-              </div>
-
-              <div className="mt-6 flex flex-wrap gap-3">
-                <a href="#enquire" className="btn-gold flex-1 px-5 py-3.5">{t("cta.enquire")}</a>
-                {wa && (
-                  <a href={wa} target="_blank" rel="noopener noreferrer" className="btn-whatsapp flex-1 px-5 py-3.5">
-                    <WhatsAppIcon className="size-4" /> {t("cta.whatsapp")}
-                  </a>
-                )}
-                {tel && (
-                  <a href={tel} className="btn-outline-light flex-1 px-5 py-3.5">
-                    <Phone className="size-4" aria-hidden /> {t("cta.call")}
-                  </a>
-                )}
-              </div>
-              {(v.developerName || v.marketedBy) && (
-                <p className="mt-5 text-sm text-navy-100/80">
-                  {v.developerName && (
-                    <span>
-                      {t("venture.developer")}: <span className="font-semibold text-white">{v.developerName}</span>
-                    </span>
-                  )}
-                  {v.developerName && v.marketedBy && <span aria-hidden> · </span>}
-                  {v.marketedBy && (
-                    <span>
-                      {t("venture.marketedBy")}: <span className="font-semibold text-white">{v.marketedBy}</span>
-                    </span>
-                  )}
-                </p>
+              <p className="mt-5 font-display text-2xl font-semibold text-gold-400 sm:text-3xl">{v.priceText ?? t("venture.priceOnRequest")}</p>
+              {c.total > 0 && (
+                <p className="mt-1 text-sm text-navy-100/85">{fill(t("venture.availableOf"), { a: c.AVAILABLE, b: totalPlots ?? c.total })}</p>
               )}
+              <div className="mt-7 flex flex-wrap gap-3">
+                <EnquireButton className="btn-gold px-6 py-3.5 text-[15px]">{t("cta.enquire")}</EnquireButton>
+                {v.brochure && (
+                  <BrochureButton className="btn-outline-light px-6 py-3.5 text-[15px]">
+                    <Download className="size-4" aria-hidden /> {t("micro.downloadBrochure")}
+                  </BrochureButton>
+                )}
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      <div className="bg-ivory py-14 sm:py-20">
-        <div className="container-x grid gap-14 lg:grid-cols-12 lg:gap-10">
-          <div className="min-w-0 space-y-16 lg:col-span-8">
-            {/* (b) Key facts */}
-            <Section id="facts" title={t("venture.keyFacts")} icon={<Building2 className="size-5" aria-hidden />}>
-              <dl className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-2xl border border-line bg-white p-4 shadow-card sm:col-span-2">
-                  <dt className="text-xs font-semibold uppercase tracking-wider text-muted">{t("venture.status")}</dt>
-                  <dd className="mt-1 font-display text-xl font-semibold text-navy-950">
-                    {v.name} — {t(`sale.${v.saleStatus}` as const)}
-                  </dd>
-                </div>
-                {facts.map((f) => (
-                  <div key={f.label} className="rounded-2xl border border-line bg-white p-4 shadow-card">
-                    <dt className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
-                      <span className="text-gold-600" aria-hidden>{f.icon}</span> {f.label}
-                    </dt>
-                    <dd className="mt-1 font-semibold text-navy-950">{f.value}</dd>
+      {/* 2. Why invest */}
+      {v.whyCards.length > 0 && (
+        <section aria-labelledby="why-title" className="bg-ivory py-16 sm:py-20">
+          <div className="container-x">
+            <Head eyebrow={t("micro.whyEyebrow")} title={t("micro.whyTitle")} id="why-title" />
+            <ul className="mt-10 grid gap-5 md:grid-cols-3">
+              {v.whyCards.map((w, i) => (
+                <Reveal as="li" key={i} delay={i * 90} className="h-full">
+                  <div className="h-full rounded-3xl border border-sand-200 bg-white p-7 shadow-card">
+                    <span className="flex size-14 items-center justify-center rounded-2xl bg-navy-900 text-gold-400">
+                      <WhyIcon iconKey={w.icon} className="size-7" />
+                    </span>
+                    <h3 className="mt-5 text-xl font-semibold text-navy-950">{w.title}</h3>
+                    {w.text && <p className="mt-3 leading-relaxed text-muted">{w.text}</p>}
+                  </div>
+                </Reveal>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+
+      {/* 3. About project */}
+      {hasAbout && (
+        <section aria-labelledby="about-title" className="relative overflow-hidden bg-navy-950 py-16 text-white sm:py-20">
+          <div className="bg-blueprint absolute inset-0 opacity-60" aria-hidden />
+          <div className="container-x relative">
+            <Head eyebrow={t("micro.aboutEyebrow")} title={t("micro.aboutTitle")} id="about-title" tone="dark">
+              {v.shortDescription}
+            </Head>
+            {v.stats.length > 0 && (
+              <dl className="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-3xl border border-white/10 bg-white/10 sm:grid-cols-3 lg:grid-cols-6">
+                {v.stats.map((s, i) => (
+                  <div key={i} className="flex flex-col-reverse bg-navy-950/90 p-6 text-center">
+                    <dt className="mt-1 text-sm font-semibold uppercase tracking-wider text-navy-100/75">{s.label}</dt>
+                    <dd className="font-display text-4xl font-semibold text-gold-400">
+                      <StatValue value={s.value} />
+                    </dd>
                   </div>
                 ))}
               </dl>
-            </Section>
-
-            {/* (c) Description + highlights */}
-            {(longParas.length > 0 || v.highlights.length > 0) && (
-              <Section id="about" title={t("venture.about")} icon={<FileText className="size-5" aria-hidden />}>
-                {longParas.map((p, i) => (
-                  <p key={i} className="mb-4 whitespace-pre-line text-[17px] leading-relaxed text-muted">{p}</p>
-                ))}
-                {v.highlights.length > 0 && (
-                  <div className="mt-6 rounded-3xl bg-navy-950 p-6 text-white sm:p-8">
-                    <h3 className="font-sans text-sm font-bold uppercase tracking-[0.16em] text-gold-400">{t("venture.highlights")}</h3>
-                    <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-                      {v.highlights.map((h, i) => (
-                        <li key={i} className="flex gap-3 leading-snug text-navy-100">
-                          <span className="mt-1.5 size-2 shrink-0 rotate-45 bg-gold-500" aria-hidden />
-                          {h}
-                        </li>
-                      ))}
-                    </ul>
+            )}
+            {(longParas.length > 0 || facts.length > 0) && (
+              <div className="mt-10 grid gap-8 lg:grid-cols-12">
+                {longParas.length > 0 && (
+                  <div className="space-y-4 text-[17px] leading-relaxed text-navy-100/85 lg:col-span-7">
+                    {longParas.map((p, i) => (
+                      <p key={i} className="whitespace-pre-line">{p}</p>
+                    ))}
                   </div>
                 )}
-              </Section>
+                {facts.length > 0 && (
+                  <dl className={`grid gap-3 sm:grid-cols-2 ${longParas.length ? "lg:col-span-5" : "lg:col-span-12 lg:grid-cols-3"}`}>
+                    {facts.map((f) => (
+                      <div key={f.label} className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+                        <dt className="text-xs font-semibold uppercase tracking-wider text-navy-100/70">{f.label}</dt>
+                        <dd className="mt-1 font-semibold text-white">{f.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+              </div>
             )}
+          </div>
+        </section>
+      )}
 
-            {/* (d) Amenities */}
-            {v.amenities.length > 0 && (
-              <Section id="amenities" title={t("venture.amenities")} icon={<Sparkles className="size-5" aria-hidden />}>
-                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {v.amenities.map((a) => (
-                    <li key={a.id} className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-white p-4 text-center shadow-card">
-                      <span className="flex size-14 items-center justify-center rounded-2xl bg-gold-300/25 text-bronze">
-                        <AmenityIcon iconKey={a.key} className="size-7" />
-                      </span>
-                      <span className="text-sm font-semibold leading-snug text-navy-950">{lang === "te" && a.nameTe ? a.nameTe : a.name}</span>
-                    </li>
-                  ))}
-                </ul>
-              </Section>
-            )}
-
-            {/* (e) Layout plan */}
-            {layouts.length > 0 && (
-              <Section id="layout" title={t("venture.layout")} icon={<LandPlot className="size-5" aria-hidden />}>
-                <LayoutExplorer layouts={layouts} fileBase={v.slug} />
-              </Section>
-            )}
-
-            {/* (f) Plot availability */}
-            <Section id="plots" title={t("venture.plots")} icon={<Layers className="size-5" aria-hidden />}>
-              {v.plots.length ? (
-                <PlotAvailability plots={v.plots} />
-              ) : (
-                <p className="rounded-3xl border border-dashed border-line bg-white p-8 text-center text-muted">{t("venture.plotsEmpty")}</p>
+      {/* 4. Brochure */}
+      {hasBrochureSection && (
+        <section id="brochure" aria-labelledby="brochure-title" className="scroll-mt-36 bg-white py-16 sm:py-20">
+          <div className="container-x grid items-center gap-10 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <Head eyebrow={t("micro.brochureEyebrow")} title={t("micro.brochureTitle")} id="brochure-title">
+                {t("micro.brochureText")}
+              </Head>
+              {v.brochure && (
+                <BrochureButton className="btn-gold mt-8 px-7 py-3.5 text-[15px]">
+                  <Download className="size-4" aria-hidden /> {t("micro.downloadBrochure")}
+                </BrochureButton>
               )}
-            </Section>
+              {v.documents.length > 0 && (
+                <div className="mt-10">
+                  <h3 className="font-sans text-sm font-bold uppercase tracking-[0.14em] text-muted">{t("micro.otherDocs")}</h3>
+                  <ul className="mt-3 grid gap-3">
+                    {v.documents.map((d) => (
+                      <li key={d.id} className="flex items-center gap-4 rounded-2xl border border-line bg-paper p-3.5">
+                        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-700">
+                          <FileText className="size-5" aria-hidden />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-semibold text-navy-950">{d.title}</span>
+                          <span className="text-xs text-muted">
+                            {DOCUMENT_TYPE_LABEL[d.type]} · PDF{d.bytes ? ` · ${formatBytes(d.bytes)}` : ""}
+                          </span>
+                        </span>
+                        <a href={d.url} target="_blank" rel="noopener noreferrer" download className="btn-navy shrink-0 px-3.5 py-2" aria-label={`${t("cta.download")} ${d.title}`}>
+                          <Download className="size-4" aria-hidden />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+            {v.brochure && (
+              <div className="lg:col-span-7">
+                <BrochureButton className="group block w-full text-left">
+                  {v.brochure.preview && !v.brochure.isPdf ? (
+                    <span className="frame-classic relative block aspect-[4/3] overflow-hidden rounded-3xl bg-[#f4f2ec] shadow-lift ring-1 ring-line">
+                      <Image
+                        src={v.brochure.preview}
+                        alt={`${v.name} — ${t("micro.brochureTitle")}`}
+                        fill
+                        sizes="(min-width:1024px) 55vw, 100vw"
+                        className="object-contain p-3 transition duration-500 group-hover:scale-[1.02]"
+                      />
+                    </span>
+                  ) : (
+                    <span className="flex aspect-[4/3] flex-col items-center justify-center gap-4 rounded-3xl bg-navy-950 text-white shadow-lift">
+                      <FileText className="size-16 text-gold-400" aria-hidden />
+                      <span className="font-display text-2xl">{t("micro.pdf")}</span>
+                      <span className="text-sm text-navy-100/75">{v.name}</span>
+                    </span>
+                  )}
+                  <span className="sr-only">{t("micro.downloadBrochure")}</span>
+                </BrochureButton>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
-            {/* (g) Map */}
+      {/* 5. Location */}
+      {hasLocation && (
+        <section id="location" aria-labelledby="location-title" className="scroll-mt-36 bg-ivory py-16 sm:py-20">
+          <div className="container-x grid gap-10 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <Head eyebrow={t("micro.locationEyebrow")} title={t("micro.locationTitle")} id="location-title">
+                {v.locationText ?? v.address}
+              </Head>
+              {v.nearby.length > 0 && (
+                <div className="mt-8">
+                  <h3 className="font-sans text-sm font-bold uppercase tracking-[0.14em] text-muted">{t("micro.nearby")}</h3>
+                  <ul className="mt-3 divide-y divide-line rounded-2xl border border-line bg-white">
+                    {v.nearby.map((n, i) => (
+                      <li key={i} className="flex items-center justify-between gap-4 px-4 py-3">
+                        <span className="flex items-start gap-3 text-navy-950">
+                          <span className="mt-2 size-1.5 shrink-0 rotate-45 bg-gold-500" aria-hidden />
+                          {n.label}
+                        </span>
+                        {n.distanceText && (
+                          <span className="shrink-0 rounded-full bg-navy-900 px-3 py-1 text-xs font-bold text-white">{n.distanceText}</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
             {embed && (
-              <Section id="map" title={t("venture.map")} icon={<MapPin className="size-5" aria-hidden />}>
+              <div className="lg:col-span-7">
                 <div className="overflow-hidden rounded-3xl border border-line bg-white shadow-card">
-                  <div className="relative aspect-[4/3] sm:aspect-[16/9]">
+                  <div className="relative aspect-[4/3] sm:aspect-[16/11]">
                     <iframe
                       title={`${t("venture.map")}: ${v.name}`}
                       src={embed}
@@ -297,114 +358,109 @@ export default async function VentureDetailPage({ params }: Props) {
                       allowFullScreen
                     />
                   </div>
-                  <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-                    <p className="text-sm text-muted">{v.address ?? v.location}</p>
-                    {directions && (
+                  {directions && (
+                    <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                      <p className="text-sm text-muted">{v.address ?? v.location}</p>
                       <a href={directions} target="_blank" rel="noopener noreferrer" className="btn-gold shrink-0 px-5 py-2.5">
                         <Navigation className="size-4" aria-hidden /> {t("cta.directions")}
                       </a>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </div>
-              </Section>
-            )}
-
-            {/* (h) Documents */}
-            {v.documents.length > 0 && (
-              <Section id="documents" title={t("venture.documents")} icon={<FileText className="size-5" aria-hidden />}>
-                <ul className="grid gap-3 sm:grid-cols-2">
-                  {v.documents.map((d) => (
-                    <li key={d.id} className="flex items-center gap-4 rounded-2xl border border-line bg-white p-4 shadow-card">
-                      <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-700">
-                        <FileText className="size-6" aria-hidden />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-semibold text-navy-950">{d.title}</span>
-                        <span className="text-xs text-muted">
-                          {DOCUMENT_TYPE_LABEL[d.type]} · PDF{d.bytes ? ` · ${formatBytes(d.bytes)}` : ""}
-                        </span>
-                      </span>
-                      <a href={d.url} target="_blank" rel="noopener noreferrer" download className="btn-navy shrink-0 px-3.5 py-2" aria-label={`${t("cta.download")} ${d.title}`}>
-                        <Download className="size-4" aria-hidden /> <span className="hidden sm:inline">{t("cta.download")}</span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </Section>
+              </div>
             )}
           </div>
+        </section>
+      )}
 
-          {/* Sticky enquiry card */}
-          <aside className="lg:col-span-4" aria-label={t("venture.enquire")}>
-            <div className="sticky top-28 rounded-3xl border border-line bg-white p-6 shadow-lift">
-              <p className="eyebrow">{t("cta.enquire")}</p>
-              <p className="mt-3 font-display text-2xl font-semibold text-navy-950">{t("venture.interested")}</p>
-              <p className="mt-2 text-sm text-muted">{t("venture.interestedText")}</p>
-              <p className="mt-5 font-display text-2xl font-semibold text-gold-600">{v.priceText ?? t("venture.priceOnRequest")}</p>
-              <div className="mt-5 grid gap-2">
-                <a href="#enquire" className="btn-gold py-3">{t("cta.sendEnquiry")}</a>
-                {wa && (
-                  <a href={wa} target="_blank" rel="noopener noreferrer" className="btn-whatsapp py-3">
-                    <WhatsAppIcon className="size-4" /> {t("cta.whatsappEnquiry")}
-                  </a>
-                )}
-                {tel && (
-                  <a href={tel} className="btn-outline py-3">
-                    <Phone className="size-4" aria-hidden /> {settings.phone}
-                  </a>
-                )}
-              </div>
-              <nav aria-label="On this page" className="mt-6 hidden border-t border-line pt-4 text-sm lg:block">
-                <ul className="space-y-1.5">
-                  {[
-                    ["facts", t("venture.keyFacts")],
-                    ...(longParas.length || v.highlights.length ? [["about", t("venture.about")]] : []),
-                    ...(v.amenities.length ? [["amenities", t("venture.amenities")]] : []),
-                    ...(layouts.length ? [["layout", t("venture.layout")]] : []),
-                    ["plots", t("venture.plots")],
-                    ...(embed ? [["map", t("venture.map")]] : []),
-                    ...(v.documents.length ? [["documents", t("venture.documents")]] : []),
-                  ].map(([id, label]) => (
-                    <li key={id}>
-                      <a href={`#${id}`} className="flex items-center gap-2 text-muted transition hover:text-navy-950">
-                        <ChevronRight className="size-3.5 text-gold-600" aria-hidden /> {label}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            </div>
-          </aside>
-        </div>
-      </div>
+      {/* 6. Amenities */}
+      {v.amenities.length > 0 && (
+        <section id="amenities" aria-labelledby="amenities-title" className="scroll-mt-36 bg-white py-16 sm:py-20">
+          <div className="container-x">
+            <Head eyebrow={t("micro.nav.amenities")} title={t("venture.amenities")} id="amenities-title" />
+            <ul className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              {v.amenities.map((a) => (
+                <li key={a.id} className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-paper p-4 text-center">
+                  <span className="flex size-14 items-center justify-center rounded-2xl bg-navy-900 text-gold-400">
+                    <AmenityIcon iconKey={a.key} className="size-7" />
+                  </span>
+                  <span className="text-sm font-semibold leading-snug text-navy-950">{lang === "te" && a.nameTe ? a.nameTe : a.name}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
 
-      {/* (i) Enquiry form */}
-      <EnquirySection
-        settings={settings}
-        ventures={all.map((x) => ({ slug: x.slug, name: x.name }))}
-        fixedVenture={{ slug: v.slug, name: v.name }}
-        title={t("venture.enquire")}
+      {/* 7 & 8. Availability summary + plot details */}
+      <PlotExplorer
+        ventureName={v.name}
+        phases={v.phases}
+        plots={v.plots}
+        layouts={layouts}
+        companyName={settings.companyName}
+        whatsapp={settings.whatsapp}
       />
 
-      {/* (j) Developer / Marketed by */}
+      {/* 9. Developer / Marketed by — exactly as entered */}
       {(v.developerName || v.marketedBy) && (
-        <div className="border-t border-white/10 bg-navy-950 py-5 text-center text-sm text-navy-100/85">
+        <div className="border-y border-sand-200 bg-sand-50 py-5 text-center text-sm text-navy-900/85">
           <div className="container-x">
             {v.developerName && (
               <span>
-                {t("venture.developer")}: <strong className="text-white">{v.developerName}</strong>
+                {t("venture.developer")}: <strong className="text-navy-950">{v.developerName}</strong>
               </span>
             )}
-            {v.developerName && v.marketedBy && <span className="mx-3 text-gold-500" aria-hidden>◆</span>}
+            {v.developerName && v.marketedBy && <span className="mx-3 text-gold-600" aria-hidden>◆</span>}
             {v.marketedBy && (
               <span>
-                {t("venture.marketedBy")}: <strong className="text-white">{v.marketedBy}</strong>
+                {t("venture.marketedBy")}: <strong className="text-navy-950">{v.marketedBy}</strong>
               </span>
             )}
           </div>
         </div>
       )}
 
+      {/* 10. Enquiry */}
+      <EnquirySection settings={settings} ventures={all.map((x) => ({ slug: x.slug, name: x.name }))} fixedVenture={venture} title={t("venture.enquire")} />
+
+      {/* 11. Footer CTA */}
+      <section aria-labelledby="cta-title" className="bg-ivory py-16">
+        <div className="container-x">
+          <div className="frame-classic rounded-[2rem] bg-sand-100 px-6 py-12 text-center ring-1 ring-sand-300 sm:px-12">
+            <h2 id="cta-title" className="text-3xl font-semibold text-navy-950 sm:text-4xl">
+              {fill(t("micro.ctaTitle"), { name: v.name })}
+            </h2>
+            <p className="mx-auto mt-4 max-w-2xl text-lg text-muted">{t("micro.ctaText")}</p>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <EnquireButton className="btn-navy px-7 py-3.5">{t("cta.enquire")}</EnquireButton>
+              {wa && (
+                <a href={wa} target="_blank" rel="noopener noreferrer" className="btn-whatsapp px-7 py-3.5">
+                  <WhatsAppIcon className="size-4" /> {t("cta.whatsapp")}
+                </a>
+              )}
+              {tel && (
+                <a href={tel} className="btn-outline px-7 py-3.5">
+                  <Phone className="size-4" aria-hidden /> {t("cta.callNow")}
+                </a>
+              )}
+            </div>
+            <nav aria-label={t("micro.quickLinks")} className="mt-8 border-t border-sand-300 pt-6">
+              <ul className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm font-semibold">
+                {nav.map((n) => (
+                  <li key={n.id}>
+                    <a href={`#${n.id}`} className="text-navy-800 underline-offset-4 hover:text-navy-950 hover:underline">
+                      {n.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </div>
+        </div>
+      </section>
+
+      <MicrositeModals venture={venture} brochure={v.brochure} phone={settings.phone} whatsapp={settings.whatsapp} companyName={settings.companyName} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(placeJsonLd).replace(/</g, "\\u003c") }} />
     </>
   );

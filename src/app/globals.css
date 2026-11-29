@@ -220,3 +220,11 @@
   --plot-hold: #6B7280;
   --plot-hold-fg: #ffffff;
 }
+
+/* ---------- Venture microsite ---------- */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+/* Hotspot shapes on the interactive layout map */
+.hotspot { cursor: pointer; transition: fill-opacity 0.2s ease, stroke-width 0.2s ease; outline: none; }
+.hotspot:hover, .hotspot:focus-visible { fill-opacity: 0.85; }
+.hotspot[data-selected="true"] { fill-opacity: 0.9; }
