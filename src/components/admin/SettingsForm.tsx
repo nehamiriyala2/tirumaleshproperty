@@ -11,7 +11,7 @@ import { fieldErrors, settingsSchema } from "@/lib/validation";
 import type { SettingsValues } from "@/lib/admin-queries";
 import { UploadButton } from "./Dropzone";
 import { useUnsavedWarning } from "./dirty";
-import { Card, Field, PLOT_LABEL, btn, cx, inputCls } from "./ui";
+import { Card, Field, PLOT_LABEL, btn, cx, inputCls, saveBarCls, saveBarInnerCls } from "./ui";
 import { DEFAULT_STATUS_COLORS, type PlotStatusKey } from "@/lib/format";
 import { readableText } from "@/lib/status-colors";
 
@@ -200,8 +200,8 @@ export default function SettingsForm({ initial, heroImageUrl, logoUrl }: { initi
         </Field>
       </Section>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur lg:left-60">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+      <div className={saveBarCls}>
+        <div className={saveBarInnerCls}>
           <span className={cx("text-sm", dirty ? "font-semibold text-amber-700" : "text-slate-500")} aria-live="polite">
             {dirty ? "Unsaved changes" : "All changes saved"}
           </span>

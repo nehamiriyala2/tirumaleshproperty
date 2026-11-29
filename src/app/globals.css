@@ -31,6 +31,53 @@
 
   --shadow-card: 0 1px 2px rgb(6 22 58 / 0.04), 0 8px 24px -8px rgb(6 22 58 / 0.12);
   --shadow-lift: 0 2px 4px rgb(6 22 58 / 0.06), 0 24px 48px -16px rgb(6 22 58 / 0.28);
+
+  /* ---------- Admin panel palette (bright SaaS look) ---------- */
+  --color-admin-bg: #f6f8fc;
+  --color-admin-surface: #ffffff;
+  --color-admin-border: #e6eaf2;
+  --color-admin-border-strong: #d5dbe7;
+  --color-admin-hover: #f1f4fa;
+  --color-admin-ink: #0f1b3d; /* primary text */
+  --color-admin-ink-2: #5b6785; /* secondary text */
+  --color-admin-muted: #8a94ad; /* muted text, icons */
+  --color-brand-navy: #06163a;
+  --color-brand-navy-hover: #0f2d6e;
+  --color-brand-gold: #f5a800;
+  --color-brand-gold-hover: #e09a00;
+  --color-gold-soft: #fff6dd;
+  --color-success: #16a34a;
+  --color-success-soft: #e8f7ee;
+  --color-success-ink: #15803d;
+  --color-warning: #f59e0b;
+  --color-warning-soft: #fff5e0;
+  --color-warning-ink: #92400e;
+  --color-danger: #dc2626;
+  --color-danger-soft: #fdecec;
+  --color-danger-ink: #b91c1c;
+  --color-info: #0ea5e9;
+  --color-info-soft: #e6f6fd;
+  --color-info-ink: #0369a1;
+
+  --shadow-admin-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 8px 24px rgb(16 24 40 / 0.06);
+  --shadow-admin-lift: 0 2px 4px rgb(16 24 40 / 0.06), 0 16px 32px rgb(16 24 40 / 0.1);
+}
+
+/* Plot status colours as Tailwind colours (bg-plot-available, bg-plot-sold-soft, text-plot-booked-ink …).
+   They point at the runtime variables below, so colours configured in Site Settings still apply. */
+@theme inline {
+  --color-plot-available: var(--plot-available);
+  --color-plot-available-soft: var(--plot-available-soft);
+  --color-plot-available-ink: var(--plot-available-ink);
+  --color-plot-booked: var(--plot-booked);
+  --color-plot-booked-soft: var(--plot-booked-soft);
+  --color-plot-booked-ink: var(--plot-booked-ink);
+  --color-plot-sold: var(--plot-sold);
+  --color-plot-sold-soft: var(--plot-sold-soft);
+  --color-plot-sold-ink: var(--plot-sold-ink);
+  --color-plot-hold: var(--plot-hold);
+  --color-plot-hold-soft: var(--plot-hold-soft);
+  --color-plot-hold-ink: var(--plot-hold-ink);
 }
 
 @utility btn {
@@ -220,6 +267,18 @@
   --plot-hold: #6B7280;
   --plot-hold-fg: #ffffff;
 }
+/* Soft tints (chip / tile backgrounds) and darker inks (text on the tints, AA on white) derived from
+   the status colours, so they follow the Site Settings overrides. */
+:root {
+  --plot-available-soft: color-mix(in srgb, var(--plot-available) 12%, white);
+  --plot-available-ink: color-mix(in srgb, var(--plot-available) 65%, black);
+  --plot-booked-soft: color-mix(in srgb, var(--plot-booked) 12%, white);
+  --plot-booked-ink: color-mix(in srgb, var(--plot-booked) 72%, black);
+  --plot-sold-soft: color-mix(in srgb, var(--plot-sold) 12%, white);
+  --plot-sold-ink: color-mix(in srgb, var(--plot-sold) 72%, black);
+  --plot-hold-soft: color-mix(in srgb, var(--plot-hold) 14%, white);
+  --plot-hold-ink: color-mix(in srgb, var(--plot-hold) 72%, black);
+}
 
 /* ---------- Venture microsite ---------- */
 .no-scrollbar { scrollbar-width: none; }
@@ -233,3 +292,37 @@
 @keyframes auth-card-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 .auth-card-in { animation: auth-card-in 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 @media (prefers-reduced-motion: reduce) { .auth-card-in { animation: none; } }
+
+/* ---------- Admin panel ---------- */
+/* Inside the admin shell the neutral slate scale and the gold accent are re-pointed at the admin palette,
+   so every admin page (tables, forms, managers) picks up the new look without per-component changes. */
+.admin-ui {
+  --color-slate-50: #f6f8fc;
+  --color-slate-100: #eef1f7;
+  --color-slate-200: var(--color-admin-border);
+  --color-slate-300: var(--color-admin-border-strong);
+  --color-slate-400: var(--color-admin-muted);
+  --color-slate-500: #66718f; /* hints: darker than "muted" to keep AA on white */
+  --color-slate-600: var(--color-admin-ink-2);
+  --color-slate-700: #3c4766;
+  --color-slate-800: #222d4e;
+  --color-slate-900: var(--color-admin-ink);
+  --color-gold-500: var(--color-brand-gold);
+  --color-gold-400: #ffbb1f;
+  --color-gold-600: #c98a00;
+  background: var(--color-admin-bg);
+  color: var(--color-admin-ink);
+}
+@layer base {
+  .admin-ui :where(h1, h2, h3) { font-family: var(--font-sans); }
+}
+
+@keyframes admin-fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.admin-fade-up { animation: admin-fade-up 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: var(--d, 0ms); }
+@keyframes admin-pop { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
+.admin-pop { animation: admin-pop 0.15s ease-out both; }
+@keyframes admin-drawer-in { from { transform: translateX(-100%); } to { transform: none; } }
+.admin-drawer-in { animation: admin-drawer-in 0.2s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .admin-fade-up, .admin-pop, .admin-drawer-in { animation: none !important; opacity: 1 !important; transform: none !important; }
+}

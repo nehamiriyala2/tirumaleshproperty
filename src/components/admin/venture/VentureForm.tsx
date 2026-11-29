@@ -10,7 +10,7 @@ import { PRICE_UNITS, PRICE_UNIT_LABEL, SALE_STATUSES, coordsFromMapLink, slugif
 import { fieldErrors, ventureSchema } from "@/lib/validation";
 import type { VentureFormValues } from "@/lib/admin-queries";
 import { useUnsavedWarning } from "../dirty";
-import { Card, Field, btn, cx, inputCls } from "../ui";
+import { Card, Field, btn, cx, inputCls, saveBarCls, saveBarInnerCls } from "../ui";
 
 const SALE_LABEL: Record<(typeof SALE_STATUSES)[number], string> = {
   AVAILABLE: "Plots available",
@@ -352,8 +352,8 @@ export default function VentureForm({ mode, ventureId, initial, amenities, locat
       )}
 
       {/* Sticky save bar */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur lg:left-60">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+      <div className={saveBarCls}>
+        <div className={saveBarInnerCls}>
           <span className={cx("text-sm", dirty ? "font-semibold text-amber-700" : "text-slate-500")} aria-live="polite">
             {dirty ? "Unsaved changes" : mode === "create" ? "New venture" : "All changes saved"}
           </span>
