@@ -26,8 +26,8 @@
   --color-paper: #fbfaf6;
   --color-line: #e6e3da;
 
-  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-playfair), Georgia, serif;
+  --font-sans: var(--font-manrope), var(--font-telugu), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-playfair), var(--font-telugu), Georgia, serif;
 
   --shadow-card: 0 1px 2px rgb(6 22 58 / 0.04), 0 8px 24px -8px rgb(6 22 58 / 0.12);
   --shadow-lift: 0 2px 4px rgb(6 22 58 / 0.06), 0 24px 48px -16px rgb(6 22 58 / 0.28);
