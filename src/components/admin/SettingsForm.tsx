@@ -217,7 +217,7 @@ export default function SettingsForm({ initial, heroImageUrl, logoUrl }: { initi
 function Section({ title, description, children }: { title: string; description?: ReactNode; children: ReactNode }) {
   return (
     <Card className="p-5 sm:p-6">
-      <h2 className="font-sans text-base font-bold text-slate-900">{title}</h2>
+      <h2 className="font-sans text-lg font-semibold text-slate-900">{title}</h2>
       {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
       <div className="mt-4">{children}</div>
     </Card>

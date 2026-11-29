@@ -50,7 +50,7 @@ export default function LocationsManager({ locations }: { locations: AdminLocati
             }}
           >
             {(l) => (
-              <SortableItem key={l.id} id={l.id} as="li" label={`Reorder ${l.name}`} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+              <SortableItem key={l.id} id={l.id} as="li" label={`Reorder ${l.name}`} className="rounded-2xl border border-slate-200 bg-white p-3 shadow-admin-card">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <DragHandle />

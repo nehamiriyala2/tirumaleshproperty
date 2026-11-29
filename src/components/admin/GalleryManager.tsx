@@ -143,7 +143,7 @@ function GalleryCard({
   const textChanged = title !== item.title || alt !== item.alt;
 
   return (
-    <SortableItem id={item.id} as="li" label={`Reorder ${item.title}`} className={cx("overflow-hidden rounded-xl border bg-white shadow-sm", item.published ? "border-slate-200" : "border-dashed border-slate-300")}>
+    <SortableItem id={item.id} as="li" label={`Reorder ${item.title}`} className={cx("overflow-hidden rounded-2xl border bg-white shadow-admin-card", item.published ? "border-slate-200" : "border-dashed border-slate-300")}>
       <div className="relative aspect-[4/3] bg-slate-100">
         <Image src={item.thumb} alt={alt || item.title || "Gallery image"} fill sizes="(min-width:1280px) 30vw, (min-width:640px) 45vw, 90vw" className={cx("object-contain", !item.published && "opacity-50")} unoptimized />
         <div className="absolute left-2 top-2 rounded-lg bg-white/90 p-0.5 shadow">

@@ -73,7 +73,7 @@ function RowsEditor<T>({ title, description, initial, blank, max, addLabel, empt
     <Card className="p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-sans text-base font-bold text-slate-900">{title}</h2>
+          <h2 className="font-sans text-lg font-semibold text-slate-900">{title}</h2>
           {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
         </div>
         <div className="flex items-center gap-2">
@@ -314,7 +314,7 @@ export function BrochureManager({ ventureId, brochure }: { ventureId: number; br
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <Card className="p-5 sm:p-6">
-        <h2 className="font-sans text-base font-bold text-slate-900">Current brochure</h2>
+        <h2 className="font-sans text-lg font-semibold text-slate-900">Current brochure</h2>
         <p className="mt-0.5 text-sm text-slate-500">
           Visitors enter their name and phone number before the download starts; each download is saved as a lead in Enquiries (source: Brochure).
         </p>
@@ -347,7 +347,7 @@ export function BrochureManager({ ventureId, brochure }: { ventureId: number; br
         )}
       </Card>
       <Card className="p-5 sm:p-6">
-        <h2 className="font-sans text-base font-bold text-slate-900">{brochure ? "Replace brochure" : "Upload brochure"}</h2>
+        <h2 className="font-sans text-lg font-semibold text-slate-900">{brochure ? "Replace brochure" : "Upload brochure"}</h2>
         <p className="mb-4 mt-0.5 text-sm text-slate-500">A PDF or an image (JPG, PNG, WebP). It is stored exactly as uploaded.</p>
         <Field label="Brochure file">
           <Dropzone

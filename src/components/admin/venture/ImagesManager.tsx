@@ -102,7 +102,7 @@ function ImageCard({ img, ventureId, onChanged, onRemoved }: { img: AdminImage; 
     });
 
   return (
-    <SortableItem id={img.id} as="li" label={`Reorder image ${alt || img.id}`} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <SortableItem id={img.id} as="li" label={`Reorder image ${alt || img.id}`} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-admin-card">
       <div className="relative aspect-[4/3] bg-slate-100">
         <Image src={img.thumb} alt={alt || "Venture image"} fill sizes="(min-width:1280px) 30vw, (min-width:640px) 45vw, 90vw" className="object-contain" unoptimized />
         <div className="absolute left-2 top-2 flex items-center gap-1 rounded-lg bg-white/90 p-0.5 shadow">

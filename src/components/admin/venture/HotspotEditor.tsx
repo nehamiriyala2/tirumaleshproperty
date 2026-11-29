@@ -729,7 +729,7 @@ export default function HotspotEditor({
           </button>
         </Card>
 
-        <details className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600 shadow-sm">
+        <details className="rounded-2xl border border-slate-200 bg-white p-4 text-xs text-slate-600 shadow-admin-card">
           <summary className="flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-slate-900">
             <Keyboard className="size-4" aria-hidden /> Shortcuts
           </summary>

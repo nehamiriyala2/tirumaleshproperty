@@ -66,7 +66,7 @@ export default function VenturesList({ initial }: { initial: VentureListRow[] })
       <ul className="space-y-2" aria-busy={pending}>
         <SortableList items={filtered} onReorder={reorder} disabled={!!q}>
           {(v) => (
-            <SortableItem key={v.id} id={v.id} as="li" label={`Reorder ${v.name}`} className="rounded-xl border border-slate-200 bg-white shadow-sm">
+            <SortableItem key={v.id} id={v.id} as="li" label={`Reorder ${v.name}`} className="rounded-2xl border border-slate-200 bg-white shadow-admin-card">
               <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center">
                 <div className="flex min-w-0 flex-1 items-center gap-3">
                   {!q && <DragHandle />}

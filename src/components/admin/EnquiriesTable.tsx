@@ -13,9 +13,9 @@ import { Card, EmptyState, Field, btn, cx, formatDateTime, inputCls } from "./ui
 
 const STATUS_LABEL: Record<EnquiryStatusKey, string> = { NEW: "New", CONTACTED: "Contacted", CLOSED: "Closed" };
 const STATUS_CLS: Record<EnquiryStatusKey, string> = {
-  NEW: "bg-gold-300/40 text-navy-950 ring-gold-500/40",
-  CONTACTED: "bg-sky-50 text-sky-800 ring-sky-600/25",
-  CLOSED: "bg-slate-100 text-slate-700 ring-slate-400/30",
+  NEW: "bg-gold-soft text-warning-ink ring-brand-gold/40",
+  CONTACTED: "bg-info-soft text-info-ink ring-info/25",
+  CLOSED: "bg-admin-hover text-admin-ink-2 ring-admin-border-strong",
 };
 
 const SOURCE_LABEL: Record<string, string> = { enquiry: "Enquiry", brochure: "Brochure", callback: "Callback" };
@@ -79,8 +79,8 @@ export default function EnquiriesTable({
               href={href({ status: t.key, page: 1 })}
               aria-current={status === t.key ? "page" : undefined}
               className={cx(
-                "rounded-full px-3 py-1.5 text-sm font-semibold transition",
-                status === t.key ? "bg-navy-900 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50",
+                "inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold ring-1 ring-inset transition duration-150",
+                status === t.key ? "bg-brand-navy text-white ring-brand-navy" : "bg-admin-surface text-admin-ink-2 ring-admin-border hover:bg-admin-hover hover:text-admin-ink",
               )}
             >
               {t.label} <span className="tabular-nums opacity-70">{t.n}</span>
@@ -120,13 +120,13 @@ export default function EnquiriesTable({
       </div>
 
       {data.rows.length === 0 ? (
-        <EmptyState title={q || status || source ? "No enquiries match these filters." : "No enquiries yet"}>
-          {!q && !status && !source && "When visitors submit the enquiry form, they appear here."}
+        <EmptyState illustration title={q || status || source ? "No enquiries match these filters." : "No enquiries yet"}>
+          {!q && !status && !source && "Enquiries from the website forms will appear here."}
         </EmptyState>
       ) : (
         <Card className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
+            <thead className="border-b border-admin-border bg-admin-bg/70 text-xs uppercase tracking-wide text-admin-ink-2">
               <tr>
                 <th className="px-3 py-2.5">Received</th>
                 <th className="px-3 py-2.5">Name</th>

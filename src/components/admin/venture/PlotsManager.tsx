@@ -188,7 +188,7 @@ export default function PlotsManager({
       </Card>
 
       {sel.length > 0 && (
-        <div className="sticky top-14 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-navy-200 bg-navy-50 p-3 lg:top-2" role="region" aria-label="Bulk actions">
+        <div className="sticky top-[72px] z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-navy-200 bg-navy-50 p-3 shadow-admin-card" role="region" aria-label="Bulk actions">
           <span className="text-sm font-semibold text-navy-950">{sel.length} selected</span>
           {PLOT_STATUSES.map((s) => (
             <button key={s} type="button" className={btn.secondary} disabled={pending} onClick={() => changeStatus(sel, s)}>
@@ -283,7 +283,7 @@ export default function PlotsManager({
               <label htmlFor="plots-all-m">Select all shown</label>
             </li>
             {filtered.map((p) => (
-              <li key={p.id} className={cx("rounded-xl border bg-white p-3 shadow-sm", selected.has(p.id) ? "border-navy-600" : "border-slate-200")}>
+              <li key={p.id} className={cx("rounded-2xl border bg-white p-3 shadow-admin-card", selected.has(p.id) ? "border-navy-600" : "border-slate-200")}>
                 <div className="flex items-start gap-3">
                   <input type="checkbox" className="mt-1 size-4 accent-navy-800" checked={selected.has(p.id)} onChange={() => toggle(p.id)} aria-label={`Select plot ${p.plotNumber}`} />
                   <div className="min-w-0 flex-1">

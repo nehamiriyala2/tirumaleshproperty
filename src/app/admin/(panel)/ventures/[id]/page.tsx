@@ -77,7 +77,7 @@ export default async function EditVenturePage({
         actions={<VentureHeaderActions id={v.id} slug={v.slug} name={v.name} status={v.status} />}
       />
 
-      <div role="tablist" aria-label="Venture sections" className="mb-6 flex gap-1 overflow-x-auto border-b border-slate-200">
+      <div role="tablist" aria-label="Venture sections" className="no-scrollbar mb-6 flex gap-1 overflow-x-auto border-b border-admin-border">
         {TABS.map((t) => {
           const n = t.count ? t.count(v) : null;
           return (
@@ -89,11 +89,11 @@ export default async function EditVenturePage({
               scroll={false}
               className={cx(
                 "-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-semibold transition",
-                current === t.key ? "border-gold-500 text-navy-950" : "border-transparent text-slate-500 hover:text-slate-800",
+                current === t.key ? "border-brand-gold text-brand-navy" : "border-transparent text-admin-ink-2 hover:border-admin-border-strong hover:text-admin-ink",
               )}
             >
               {t.label}
-              {n !== null && <span className="rounded-full bg-slate-100 px-1.5 text-xs font-semibold tabular-nums text-slate-600">{n}</span>}
+              {n !== null && <span className={cx("rounded-full px-1.5 text-xs font-semibold tabular-nums", current === t.key ? "bg-gold-soft text-warning-ink" : "bg-admin-hover text-admin-ink-2")}>{n}</span>}
             </GuardedLink>
           );
         })}

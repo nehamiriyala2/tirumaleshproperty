@@ -24,7 +24,7 @@ export default function DocumentsManager({ ventureId, documents }: { ventureId: 
   return (
     <div className="space-y-6">
       <Card className="p-5">
-        <h2 className="font-sans text-base font-bold">Upload a PDF</h2>
+        <h2 className="font-sans text-lg font-semibold">Upload a PDF</h2>
         <p className="text-sm text-slate-500">Approval letters, brochures and layouts. Visitors can open and download them from the venture page.</p>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <Field label="Title" htmlFor="doc-title" hint="Leave empty to use the file name.">
@@ -97,7 +97,7 @@ function DocRow({ doc, onChanged, onRemoved }: { doc: AdminDocument; onChanged: 
     });
 
   return (
-    <SortableItem id={doc.id} as="li" label={`Reorder ${doc.title}`} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+    <SortableItem id={doc.id} as="li" label={`Reorder ${doc.title}`} className="rounded-2xl border border-slate-200 bg-white p-3 shadow-admin-card">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="flex items-center gap-2">
           <DragHandle />

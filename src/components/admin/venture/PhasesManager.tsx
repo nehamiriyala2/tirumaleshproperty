@@ -42,7 +42,7 @@ export default function PhasesManager({ ventureId, phases }: { ventureId: number
   return (
     <div className="space-y-4">
       <Card className="p-4 sm:p-5">
-        <h2 className="font-sans text-base font-bold text-slate-900">Phases / blocks</h2>
+        <h2 className="font-sans text-lg font-semibold text-slate-900">Phases / blocks</h2>
         <p className="mt-0.5 text-sm text-slate-500">
           Each phase has its own layout image with clickable plot hotspots. The site shows phase tabs only when there is more than one.
           Deleting a phase keeps its plots.
@@ -70,7 +70,7 @@ export default function PhasesManager({ ventureId, phases }: { ventureId: number
             }}
           >
             {(p) => (
-              <SortableItem key={p.id} id={p.id} as="li" label={`Reorder ${p.name}`} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+              <SortableItem key={p.id} id={p.id} as="li" label={`Reorder ${p.name}`} className="rounded-2xl border border-slate-200 bg-white p-3 shadow-admin-card">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                   <div className="flex items-center gap-2">
                     <DragHandle />
