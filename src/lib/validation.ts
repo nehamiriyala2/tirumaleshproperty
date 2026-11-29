@@ -68,9 +68,14 @@ export const slugSchema = z
 /* ---------------------------------------------------------------- auth */
 
 export const loginSchema = z.object({
-  email: z.string().trim().toLowerCase().email("Enter a valid email"),
+  email: z.string().trim().toLowerCase().min(1, "Enter your email").email("Enter a valid email address").max(191),
   password: z.string().min(1, "Enter your password").max(200),
+  remember: z.boolean().default(false),
+  next: z.string().max(500).optional().default(""),
+  /** Honeypot — real users never fill it. */
+  company: z.string().max(200).optional().default(""),
 });
+export type LoginInput = z.input<typeof loginSchema>;
 
 /* ---------------------------------------------------------------- ventures */
 

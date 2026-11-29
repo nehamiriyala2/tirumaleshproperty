@@ -4,8 +4,10 @@
 import { SignJWT, jwtVerify } from "jose";
 
 export const SESSION_COOKIE = "td_admin_session";
-/** Session lifetime in seconds (12 hours). */
-export const SESSION_TTL = 60 * 60 * 12;
+/** Default session lifetime in seconds (8 hours); the cookie itself ends with the browser session. */
+export const SESSION_TTL = 60 * 60 * 8;
+/** "Keep me signed in" lifetime (30 days). */
+export const SESSION_TTL_REMEMBER = 60 * 60 * 24 * 30;
 const ISSUER = "tirumalesh-admin";
 
 export type Session = { adminId: number; email: string };
@@ -16,13 +18,13 @@ function secretKey(): Uint8Array {
   return new TextEncoder().encode(s);
 }
 
-export async function signSession(admin: { id: number; email: string }): Promise<string> {
+export async function signSession(admin: { id: number; email: string }, ttlSeconds = SESSION_TTL): Promise<string> {
   return new SignJWT({ email: admin.email })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(String(admin.id))
     .setIssuer(ISSUER)
     .setIssuedAt()
-    .setExpirationTime(`${SESSION_TTL}s`)
+    .setExpirationTime(`${ttlSeconds}s`)
     .sign(secretKey());
 }
 
@@ -38,10 +40,17 @@ export async function verifySession(token: string | undefined | null): Promise<S
   }
 }
 
-export const sessionCookieOptions = {
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: "lax" as const,
-  path: "/",
-  maxAge: SESSION_TTL,
-};
+/**
+ * Cookie flags: httpOnly, Secure in production, SameSite=Lax, path=/.
+ * remember=false → browser-session cookie (no maxAge) holding an 8-hour token;
+ * remember=true → persistent 30-day cookie holding a 30-day token.
+ */
+export function sessionCookieOptions(remember = false) {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax" as const,
+    path: "/",
+    ...(remember ? { maxAge: SESSION_TTL_REMEMBER } : {}),
+  };
+}
