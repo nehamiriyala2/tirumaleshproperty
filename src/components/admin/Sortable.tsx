@@ -19,7 +19,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
-import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useId, type CSSProperties, type ReactNode } from "react";
 
 type HandleProps = ReturnType<typeof useSortable>["listeners"] & ReturnType<typeof useSortable>["attributes"];
 const HandleCtx = createContext<{ props: HandleProps | null; label: string }>({ props: null, label: "Drag to reorder" });
@@ -45,6 +45,8 @@ export function SortableList<T extends { id: number }>({
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
+  // Stable id so dnd-kit's aria-describedby matches between server and client (no hydration warning).
+  const dndId = useId();
   const onDragEnd = (e: DragEndEvent) => {
     if (!e.over || e.active.id === e.over.id) return;
     const from = items.findIndex((i) => i.id === e.active.id);
@@ -53,7 +55,7 @@ export function SortableList<T extends { id: number }>({
     onReorder(arrayMove(items, from, to));
   };
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+    <DndContext id={dndId} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
       <SortableContext items={items.map((i) => i.id)} strategy={grid ? rectSortingStrategy : verticalListSortingStrategy} disabled={disabled}>
         {items.map((item, i) => children(item, i))}
       </SortableContext>

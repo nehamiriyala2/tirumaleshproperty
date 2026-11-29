@@ -229,7 +229,7 @@ function PlotStatusChart({ plots }: { plots: PlotSummary }) {
             ))}
         </div>
         {/* Legend */}
-        <ul className="mt-4 grid grid-cols-2 gap-2">
+        <ul className="mt-4 grid gap-1.5">
           {PLOT_STATUSES.map((s) => (
             <li key={s}>
               <Link
@@ -240,8 +240,8 @@ function PlotStatusChart({ plots }: { plots: PlotSummary }) {
                   <span className={cx("size-2 rounded-full", PLOT_TONE[s].dot)} aria-hidden />
                   {PLOT_LABEL[s]}
                 </span>
-                <span className="tabular-nums">
-                  <b>{plots[s]}</b> <span className="text-xs opacity-80">{Math.round(pct(plots[s]))}%</span>
+                <span className="whitespace-nowrap tabular-nums">
+                  <b>{plots[s]}</b> <span className="text-xs opacity-80">· {Math.round(pct(plots[s]))}%</span>
                 </span>
               </Link>
             </li>
@@ -424,12 +424,12 @@ async function SetupChecklist() {
             <div className="min-w-0 flex-1">
               <p className={cx("text-sm font-medium", it.done ? "text-admin-ink-2 line-through decoration-admin-muted" : "text-admin-ink")}>{it.label}</p>
               {it.detail && <p className="mt-0.5 text-xs text-admin-ink-2">{it.detail}</p>}
+              {!it.done && it.action && (
+                <Link href={it.action.href} className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-brand-navy hover:underline">
+                  {it.action.label} <ArrowRight className="size-3.5" aria-hidden />
+                </Link>
+              )}
             </div>
-            {!it.done && it.action && (
-              <Link href={it.action.href} className="shrink-0 text-sm font-semibold text-brand-navy hover:underline">
-                {it.action.label}
-              </Link>
-            )}
           </li>
         ))}
       </ul>

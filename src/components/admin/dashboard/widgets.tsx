@@ -46,9 +46,10 @@ export function CountUp({ value, duration = 700 }: { value: number; duration?: n
       return;
     }
     let raf = 0;
-    const start = performance.now();
+    let start: number | null = null;
     const tick = (t: number) => {
-      const p = Math.min(1, (t - start) / duration);
+      start ??= t;
+      const p = Math.min(1, Math.max(0, (t - start) / duration));
       setShown(Math.round(value * (1 - (1 - p) ** 3)));
       if (p < 1) raf = requestAnimationFrame(tick);
     };

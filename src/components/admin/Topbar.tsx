@@ -72,7 +72,7 @@ export default function Topbar({
       <nav aria-label="Breadcrumb" className="min-w-0 shrink">
         <ol className="flex min-w-0 items-center gap-1 text-sm">
           {crumbs.map((c, i) => (
-            <li key={i} className={cx("flex min-w-0 items-center gap-1", i < crumbs.length - 1 && "hidden sm:flex")}>
+            <li key={i} className={cx("min-w-0 items-center gap-1", i < crumbs.length - 1 ? "hidden sm:flex" : "flex")}>
               {i > 0 && <ChevronRight className="size-4 shrink-0 text-admin-muted" aria-hidden />}
               {c.href ? (
                 <GuardedLink href={c.href} className="truncate font-medium text-admin-ink-2 hover:text-admin-ink hover:underline">
@@ -114,10 +114,12 @@ export default function Topbar({
       </div>
 
       <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-        <GuardedLink href="/admin/ventures/new" className={cx(btn.gold, "hidden sm:inline-flex")}>
-          <Plus className="size-4" aria-hidden /> <span className="hidden xl:inline">Add venture</span>
-          <span className="sr-only xl:hidden">Add venture</span>
-        </GuardedLink>
+        <div className="hidden sm:block">
+          <GuardedLink href="/admin/ventures/new" className={btn.gold}>
+            <Plus className="size-4" aria-hidden /> <span className="hidden xl:inline">Add venture</span>
+            <span className="sr-only xl:hidden">Add venture</span>
+          </GuardedLink>
+        </div>
         <NotificationBell count={newEnquiries} items={latestNew} />
         <UserMenu admin={admin} />
       </div>

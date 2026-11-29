@@ -26,7 +26,7 @@ export const inputCls =
 
 /** Data table tokens: wrap in <Card className="overflow-hidden"><div className={table.wrap}><table className={table.table}>… */
 export const table = {
-  wrap: "overflow-x-auto",
+  wrap: "relative overflow-x-auto", // relative: keeps sr-only cells from widening the page
   table: "w-full min-w-[640px] text-left text-sm",
   thead: "border-b border-admin-border bg-admin-bg/70",
   th: "px-4 py-3 text-xs font-semibold uppercase tracking-wide text-admin-ink-2",
