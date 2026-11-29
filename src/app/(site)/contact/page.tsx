@@ -1,21 +1,27 @@
 import type { Metadata } from "next";
+import { getPublishedVentures, getSettings } from "@/lib/queries";
+import { getT } from "@/lib/i18n/server";
 import PageHero from "@/components/classic/PageHero";
 import EnquirySection from "@/components/enquiry/EnquirySection";
-import { site } from "@/data/site";
 
-export const metadata: Metadata = {
-  title: "Contact Us",
-  description: `Enquire with ${site.name} about plot availability, pricing and site visits.`,
-  alternates: { canonical: "/contact" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const s = await getSettings();
+  return {
+    title: "Contact Us",
+    description: `Enquire with ${s.companyName} about plot availability, prices and site visits.${s.phone ? ` Call ${s.phone}.` : ""}`,
+    alternates: { canonical: "/contact" },
+    openGraph: { url: "/contact" },
+  };
+}
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const [settings, ventures, { t }] = await Promise.all([getSettings(), getPublishedVentures(), getT()]);
   return (
     <>
-      <PageHero eyebrow="Contact Us" title="Let's find your plot" crumbs={[{ label: "Home", href: "/" }, { label: "Contact Us" }]}>
-        Send an enquiry, request a callback or message us on WhatsApp — our team will get back to you.
+      <PageHero eyebrow={t("nav.contact")} title={t("contact.title")} crumbs={[{ label: t("nav.home"), href: "/" }, { label: t("nav.contact") }]}>
+        {t("contact.subtitle")}
       </PageHero>
-      <EnquirySection />
+      <EnquirySection settings={settings} ventures={ventures.map((v) => ({ slug: v.slug, name: v.name }))} />
     </>
   );
 }

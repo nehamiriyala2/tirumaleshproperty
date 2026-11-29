@@ -1,14 +1,28 @@
 import type { MetadataRoute } from "next";
-import { site } from "@/data/site";
-import { ventures } from "@/data/ventures";
+import { getPublishedSlugs } from "@/lib/queries";
+import { SITE_URL } from "@/lib/site-url";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+// Built per request from the database (not at build time), cached via the "ventures" tag.
+export const dynamic = "force-dynamic";
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const ventures = await getPublishedSlugs();
   const now = new Date();
   return [
-    { url: site.url, lastModified: now, priority: 1 },
-    ...["/about", "/ventures", "/locations", "/gallery", "/contact"].map((p) => ({ url: `${site.url}${p}`, lastModified: now, priority: 0.9 })),
-    ...ventures.map((v) => ({ url: `${site.url}/ventures/${v.slug}`, lastModified: now, priority: 0.8 })),
-    { url: `${site.url}/privacy-policy`, lastModified: now, priority: 0.2 },
-    { url: `${site.url}/terms`, lastModified: now, priority: 0.2 },
+    { url: SITE_URL, lastModified: now, changeFrequency: "weekly", priority: 1 },
+    ...["/ventures", "/locations", "/gallery", "/about", "/contact"].map((p) => ({
+      url: `${SITE_URL}${p}`,
+      lastModified: now,
+      changeFrequency: "weekly" as const,
+      priority: 0.9,
+    })),
+    ...ventures.map((v) => ({
+      url: `${SITE_URL}/ventures/${v.slug}`,
+      lastModified: new Date(v.updatedAt),
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
+    })),
+    { url: `${SITE_URL}/privacy-policy`, lastModified: now, priority: 0.2 },
+    { url: `${SITE_URL}/terms`, lastModified: now, priority: 0.2 },
   ];
 }

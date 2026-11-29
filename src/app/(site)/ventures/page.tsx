@@ -1,23 +1,33 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { getPublishedVentures, getSettings } from "@/lib/queries";
+import { getT } from "@/lib/i18n/server";
 import PageHero from "@/components/classic/PageHero";
 import CtaBand from "@/components/classic/CtaBand";
-import VenturesSection from "@/components/ventures/VenturesSection";
-import { publicVentures } from "@/data/ventures";
+import VenturesBrowser from "@/components/ventures/VenturesBrowser";
 
 export const metadata: Metadata = {
   title: "Our Ventures",
-  description: "Residential open-plot ventures in Renigunta, R. Mallavaram, Srikalahasti and around Tirupati, with actual layout plans.",
+  description: "Residential open plot ventures around Tirupati, Renigunta, R. Mallavaram and Srikalahasti — prices, layouts and plot availability.",
   alternates: { canonical: "/ventures" },
+  openGraph: { url: "/ventures" },
 };
 
-export default function VenturesPage() {
+export default async function VenturesPage() {
+  const [settings, ventures, { t }] = await Promise.all([getSettings(), getPublishedVentures(), getT()]);
   return (
     <>
-      <PageHero eyebrow="Our Ventures" title="Plots in locations that matter" crumbs={[{ label: "Home", href: "/" }, { label: "Our Ventures" }]}>
-        Every layout shown is the actual project layout — open any venture to zoom in on plot numbers and roads.
+      <PageHero eyebrow={t("nav.ventures")} title={t("ventures.title")} crumbs={[{ label: t("nav.home"), href: "/" }, { label: t("nav.ventures") }]}>
+        {t("ventures.subtitle")}
       </PageHero>
-      <VenturesSection ventures={publicVentures()} />
-      <CtaBand />
+      <section className="bg-ivory py-14 sm:py-20">
+        <div className="container-x">
+          <Suspense>
+            <VenturesBrowser ventures={ventures} whatsapp={settings.whatsapp} companyName={settings.companyName} />
+          </Suspense>
+        </div>
+      </section>
+      <CtaBand settings={settings} />
     </>
   );
 }

@@ -1,25 +1,31 @@
 import type { Metadata } from "next";
+import { getSettings } from "@/lib/queries";
+import { getT } from "@/lib/i18n/server";
 import PageHero from "@/components/classic/PageHero";
 import CtaBand from "@/components/classic/CtaBand";
 import About from "@/components/home/About";
 import WhyChooseUs from "@/components/home/WhyChooseUs";
-import { site } from "@/data/site";
 
-export const metadata: Metadata = {
-  title: "About Us",
-  description: `About ${site.name} — residential open plots in well-connected locations around Tirupati.`,
-  alternates: { canonical: "/about" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const s = await getSettings();
+  return {
+    title: "About Us",
+    description: `About ${s.companyName} — residential open plots in well-connected locations around Tirupati.`,
+    alternates: { canonical: "/about" },
+    openGraph: { url: "/about" },
+  };
+}
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const [settings, { t }] = await Promise.all([getSettings(), getT()]);
   return (
     <>
-      <PageHero eyebrow="About Us" title={`About ${site.name}`} crumbs={[{ label: "Home", href: "/" }, { label: "About Us" }]}>
-        Residential open plots in the fast-growing Tirupati region, offered with clear information and honest guidance.
+      <PageHero eyebrow={t("nav.about")} title={t("about.title")} crumbs={[{ label: t("nav.home"), href: "/" }, { label: t("nav.about") }]}>
+        {settings.tagline ?? settings.companyName}
       </PageHero>
-      <About />
+      <About settings={settings} />
       <WhyChooseUs />
-      <CtaBand />
+      <CtaBand settings={settings} />
     </>
   );
 }

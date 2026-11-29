@@ -2,18 +2,19 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { TransformComponent, TransformWrapper, type ReactZoomPanPinchContentRef } from "react-zoom-pan-pinch";
-import { ChevronLeft, ChevronRight, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
-import type { Img } from "@/data/ventures";
+import { ChevronLeft, ChevronRight, RotateCcw, RotateCw, X, ZoomIn, ZoomOut } from "lucide-react";
+import type { ImageDTO } from "@/lib/types";
+import RotatableImg from "./RotatableImg";
 
-type ViewerState = { images: Img[]; index: number } | null;
-const Ctx = createContext<(images: Img[], index?: number) => void>(() => {});
+type ViewerState = { images: ImageDTO[]; index: number } | null;
+const Ctx = createContext<(images: ImageDTO[], index?: number) => void>(() => {});
 
 export const useViewer = () => useContext(Ctx);
 
 /** Provides a full-screen, zoomable lightbox to everything below it. */
 export function ViewerProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ViewerState>(null);
-  const open = useCallback((images: Img[], index = 0) => {
+  const open = useCallback((images: ImageDTO[], index = 0) => {
     if (images.length) setState({ images, index });
   }, []);
   return (
@@ -32,7 +33,7 @@ export function ViewerTrigger({
   label,
   children,
 }: {
-  images: Img[];
+  images: ImageDTO[];
   index?: number;
   className?: string;
   label: string;
@@ -49,9 +50,12 @@ export function ViewerTrigger({
 export function ZoomControls({
   api,
   dark = true,
+  onRotate,
 }: {
   api: Pick<ReactZoomPanPinchContentRef, "zoomIn" | "zoomOut" | "resetTransform">;
   dark?: boolean;
+  /** View-only 90° rotation (the image file itself is never changed). */
+  onRotate?: () => void;
 }) {
   const b = `flex size-10 items-center justify-center rounded-full transition ${
     dark ? "bg-white/10 text-white hover:bg-white/20" : "bg-white text-navy-900 shadow-card hover:bg-navy-50"
@@ -67,17 +71,43 @@ export function ZoomControls({
       <button type="button" className={b} onClick={() => api.resetTransform()} aria-label="Reset zoom">
         <RotateCcw className="size-5" />
       </button>
+      {onRotate && (
+        <button
+          type="button"
+          className={b}
+          onClick={() => {
+            onRotate();
+            api.resetTransform(0);
+          }}
+          aria-label="Rotate image"
+          title="Rotate image"
+        >
+          <RotateCw className="size-5" />
+        </button>
+      )}
     </div>
   );
 }
 
-function ViewerModal({ images, index: start, onClose }: { images: Img[]; index: number; onClose: () => void }) {
+function ViewerModal({ images, index: start, onClose }: { images: ImageDTO[]; index: number; onClose: () => void }) {
   const [i, setI] = useState(start);
+  const [rot, setRot] = useState(0);
   const dialog = useRef<HTMLDivElement>(null);
   const many = images.length > 1;
   const img = images[i];
 
-  const go = useCallback((d: number) => setI((x) => (x + d + images.length) % images.length), [images.length]);
+  const select = useCallback((n: number) => {
+    setI(n);
+    setRot(0); // rotation resets when switching images
+  }, []);
+  const go = useCallback(
+    (d: number) => {
+      setI((x) => (x + d + images.length) % images.length);
+      setRot(0);
+    },
+    [images.length],
+  );
+  const rotate = useCallback(() => setRot((r) => (r + 1) % 4), []);
 
   useEffect(() => {
     const prevFocus = document.activeElement as HTMLElement | null;
@@ -119,7 +149,7 @@ function ViewerModal({ images, index: start, onClose }: { images: Img[]; index: 
       tabIndex={-1}
       className="fixed inset-0 z-[100] flex flex-col bg-navy-950/97 outline-none backdrop-blur-sm"
     >
-      <TransformWrapper key={img.src} minScale={1} maxScale={8} centerOnInit wheel={{ step: 0.15 }} doubleClick={{ step: 1.2 }}>
+      <TransformWrapper key={`${img.id}-${i}`} minScale={1} maxScale={8} centerOnInit wheel={{ step: 0.15 }} doubleClick={{ step: 1.2 }}>
         {(api) => (
           <>
             <div className="flex items-center justify-between gap-4 px-4 py-3 sm:px-6">
@@ -131,7 +161,7 @@ function ViewerModal({ images, index: start, onClose }: { images: Img[]; index: 
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <div className="hidden sm:block">
-                  <ZoomControls api={api} />
+                  <ZoomControls api={api} onRotate={rotate} />
                 </div>
                 <button
                   type="button"
@@ -147,15 +177,7 @@ function ViewerModal({ images, index: start, onClose }: { images: Img[]; index: 
             <div className="relative min-h-0 flex-1">
               <TransformComponent wrapperStyle={{ width: "100%", height: "100%" }} contentStyle={{ width: "100%", height: "100%" }}>
                 {/* Full-resolution original so plot numbers stay sharp when zoomed. */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={img.src}
-                  alt={img.alt}
-                  width={img.width}
-                  height={img.height}
-                  className="h-full w-full select-none object-contain p-2 sm:p-6"
-                  draggable={false}
-                />
+                <RotatableImg image={img} rotation={rot} pad={16} />
               </TransformComponent>
 
               {many && (
@@ -179,7 +201,7 @@ function ViewerModal({ images, index: start, onClose }: { images: Img[]; index: 
                 </>
               )}
               <div className="absolute bottom-4 left-1/2 -translate-x-1/2 sm:hidden">
-                <ZoomControls api={api} />
+                <ZoomControls api={api} onRotate={rotate} />
               </div>
             </div>
 
@@ -187,9 +209,9 @@ function ViewerModal({ images, index: start, onClose }: { images: Img[]; index: 
               <div className="flex justify-center gap-2 overflow-x-auto px-4 py-3">
                 {images.map((t, n) => (
                   <button
-                    key={t.src}
+                    key={`${t.id}-${n}`}
                     type="button"
-                    onClick={() => setI(n)}
+                    onClick={() => select(n)}
                     aria-label={`Show ${t.caption ?? t.alt}`}
                     aria-current={n === i}
                     className={`h-14 w-20 shrink-0 overflow-hidden rounded-lg border-2 bg-white transition ${
@@ -197,7 +219,7 @@ function ViewerModal({ images, index: start, onClose }: { images: Img[]; index: 
                     }`}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={t.src} alt="" className="h-full w-full object-cover" loading="lazy" />
+                    <img src={t.thumb} alt="" className="h-full w-full object-cover" loading="lazy" />
                   </button>
                 ))}
               </div>

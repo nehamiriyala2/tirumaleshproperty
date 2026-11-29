@@ -1,23 +1,36 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { getLocations, getPublishedVentures, getSettings } from "@/lib/queries";
+import { getT } from "@/lib/i18n/server";
 import PageHero from "@/components/classic/PageHero";
 import CtaBand from "@/components/classic/CtaBand";
-import Locations from "@/components/home/Locations";
-import { publicVentures } from "@/data/ventures";
+import LocationsBrowser from "@/components/locations/LocationsBrowser";
+import { venturesIn } from "@/components/home/LocationsTeaser";
 
 export const metadata: Metadata = {
-  title: "Locations & Connectivity",
-  description: "Where our ventures are: Renigunta, the airport area, R. Mallavaram, the IIT Tirupati corridor and Srikalahasti.",
+  title: "Locations",
+  description:
+    "Where our ventures are — Renigunta, R. Mallavaram, Srikalahasti, the IIT Tirupati corridor and more — and how they connect to Tirupati.",
   alternates: { canonical: "/locations" },
+  openGraph: { url: "/locations" },
 };
 
-export default function LocationsPage() {
+export default async function LocationsPage() {
+  const [settings, locations, ventures, { t }] = await Promise.all([getSettings(), getLocations(), getPublishedVentures(), getT()]);
+  const withVentures = locations.map((l) => ({ ...l, ventures: venturesIn(l, ventures).map((v) => ({ slug: v.slug, name: v.name })) }));
   return (
     <>
-      <PageHero eyebrow="Locations & Connectivity" title="Around Tirupati, well connected" crumbs={[{ label: "Home", href: "/" }, { label: "Locations" }]}>
-        Maps show the general area of each venture. Exact site pins are shared when you book a site visit.
+      <PageHero eyebrow={t("nav.locations")} title={t("locations.title")} crumbs={[{ label: t("nav.home"), href: "/" }, { label: t("nav.locations") }]}>
+        {t("locations.subtitle")}
       </PageHero>
-      <Locations ventures={publicVentures()} heading={false} />
-      <CtaBand title="Want to visit a site?" text="Tell us which venture you'd like to see and we'll share the exact location and arrange a visit." />
+      <section className="bg-paper py-14 sm:py-20">
+        <div className="container-x">
+          <Suspense>
+            <LocationsBrowser locations={withVentures} />
+          </Suspense>
+        </div>
+      </section>
+      <CtaBand settings={settings} />
     </>
   );
 }

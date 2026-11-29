@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import LegalPage from "@/components/LegalPage";
-import { site } from "@/data/site";
+import { getSettings } from "@/lib/queries";
 
-export const metadata: Metadata = { title: "Privacy Policy", alternates: { canonical: "/privacy-policy" } };
+export const metadata: Metadata = { title: "Privacy Policy", alternates: { canonical: "/privacy-policy" }, openGraph: { url: "/privacy-policy" } };
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  const s = await getSettings();
   return (
     <LegalPage title="Privacy Policy" updated="November 2026">
       <p>
-        This policy explains how {site.name} (&ldquo;we&rdquo;, &ldquo;us&rdquo;) handles the information you share
+        This policy explains how {s.companyName} (&ldquo;we&rdquo;, &ldquo;us&rdquo;) handles the information you share
         through this website.
       </p>
       <h2>Information we collect</h2>
@@ -34,7 +35,7 @@ export default function PrivacyPage() {
       <h2>Contact</h2>
       <p>
         For privacy questions, contact us through the enquiry form
-        {site.contact.email ? ` or at ${site.contact.email}` : ""}.
+        {s.email ? ` or at ${s.email}` : ""}{s.phone ? `, or call ${s.phone}` : ""}.
       </p>
     </LegalPage>
   );
