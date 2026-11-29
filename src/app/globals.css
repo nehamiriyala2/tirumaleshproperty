@@ -228,3 +228,8 @@
 .hotspot { cursor: pointer; transition: fill-opacity 0.2s ease, stroke-width 0.2s ease; outline: none; }
 .hotspot:hover, .hotspot:focus-visible { fill-opacity: 0.85; }
 .hotspot[data-selected="true"] { fill-opacity: 0.9; }
+
+/* ---------- Admin sign-in card entrance (300ms fade + slide up) ---------- */
+@keyframes auth-card-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.auth-card-in { animation: auth-card-in 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .auth-card-in { animation: none; } }

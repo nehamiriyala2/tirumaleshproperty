@@ -1,25 +1,37 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import AuthShell from "@/components/auth/AuthShell";
+import type { Brand } from "@/components/auth/BrandPanel";
+import { getAdmin } from "@/lib/auth/server";
+import { safeAdminPath } from "@/lib/auth/safe-next";
+import { getSettings } from "@/lib/queries";
 import LoginForm from "./LoginForm";
 
 export const metadata: Metadata = {
-  title: "Admin login",
-  robots: { index: false, follow: false },
+  title: { absolute: "Admin Sign In | Tirumalesh Developers" },
+  robots: { index: false, follow: false, nocache: true },
 };
+
+const FALLBACK: Brand = { name: "Tirumalesh Developers", logo: { src: "/images/logo.png", width: 1204, height: 751 } };
+
+async function loadBrand(): Promise<Brand> {
+  try {
+    const s = await getSettings();
+    return { name: s.companyName || FALLBACK.name, logo: s.logo ?? FALLBACK.logo };
+  } catch {
+    return FALLBACK; // the sign-in page must render even if settings can't be read
+  }
+}
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { next } = await searchParams;
+  const target = safeAdminPath(next);
+  // Middleware also does this; checked here too so the page never shows to a signed-in admin.
+  if (await getAdmin().catch(() => null)) redirect(target);
+
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-navy-950 px-4 py-12 font-sans">
-      <div className="w-full max-w-sm">
-        <div className="mb-6 text-center">
-          <span className="mx-auto flex size-12 items-center justify-center rounded-xl bg-gold-500 font-display text-2xl font-bold text-navy-950">
-            T
-          </span>
-          <h1 className="mt-4 font-sans text-xl font-bold text-white">Tirumalesh Developers</h1>
-          <p className="text-sm text-navy-200">Admin panel sign in</p>
-        </div>
-        <LoginForm next={next?.startsWith("/admin") ? next : ""} />
-      </div>
-    </main>
+    <AuthShell brand={await loadBrand()}>
+      <LoginForm next={target} />
+    </AuthShell>
   );
 }
