@@ -62,6 +62,11 @@ enum GalleryType {
   DOCUMENT
 }
 
+enum HotspotShape {
+  RECT
+  POLYGON
+}
+
 enum EnquiryStatus {
   NEW
   CONTACTED
@@ -83,36 +88,45 @@ model Admin {
 }
 
 model Venture {
-  id               Int           @id @default(autoincrement())
-  name             String        @db.VarChar(160)
-  slug             String        @unique @db.VarChar(191)
+  id                  Int           @id @default(autoincrement())
+  name                String        @db.VarChar(160)
+  slug                String        @unique @db.VarChar(191)
   /// Short area name used on cards and in the location filter (e.g. "Renigunta").
-  location         String?       @db.VarChar(160)
-  address          String?       @db.VarChar(500)
-  shortDescription String?       @map("short_description") @db.Text
-  longDescription  String?       @map("long_description") @db.Text
-  priceText        String?       @map("price_text") @db.VarChar(160)
-  priceValue       Decimal?      @map("price_value") @db.Decimal(14, 2)
-  priceUnit        PriceUnit?    @map("price_unit")
-  plotSizeRange    String?       @map("plot_size_range") @db.VarChar(160)
-  approvalType     String?       @map("approval_type") @db.VarChar(80)
-  approvalNumber   String?       @map("approval_number") @db.VarChar(160)
-  totalPlots       Int?          @map("total_plots")
-  developerName    String?       @map("developer_name") @db.VarChar(160)
-  marketedBy       String?       @map("marketed_by") @db.VarChar(160)
-  mapLink          String?       @map("map_link") @db.VarChar(1000)
-  latitude         Decimal?      @db.Decimal(10, 7)
-  longitude        Decimal?      @db.Decimal(10, 7)
+  location            String?       @db.VarChar(160)
+  address             String?       @db.VarChar(500)
+  shortDescription    String?       @map("short_description") @db.Text
+  longDescription     String?       @map("long_description") @db.Text
+  priceText           String?       @map("price_text") @db.VarChar(160)
+  priceValue          Decimal?      @map("price_value") @db.Decimal(14, 2)
+  priceUnit           PriceUnit?    @map("price_unit")
+  plotSizeRange       String?       @map("plot_size_range") @db.VarChar(160)
+  approvalType        String?       @map("approval_type") @db.VarChar(80)
+  approvalNumber      String?       @map("approval_number") @db.VarChar(160)
+  totalPlots          Int?          @map("total_plots")
+  developerName       String?       @map("developer_name") @db.VarChar(160)
+  marketedBy          String?       @map("marketed_by") @db.VarChar(160)
+  mapLink             String?       @map("map_link") @db.VarChar(1000)
+  /// Google Maps "Embed a map" URL (https://www.google.com/maps/embed?...). Overrides lat/lng for the map.
+  mapEmbedUrl         String?       @map("map_embed_url") @db.VarChar(2000)
+  /// Short "Why this neighbourhood" text for the Location section.
+  locationText        String?       @map("location_text") @db.Text
+  /// Brochure (image or PDF) offered behind the lead form.
+  brochureUrl         String?       @map("brochure_url") @db.VarChar(1000)
+  brochureMime        String?       @map("brochure_mime") @db.VarChar(80)
+  brochurePreviewUrl  String?       @map("brochure_preview_url") @db.VarChar(1000)
+  brochureStorageKeys Json?         @map("brochure_storage_keys")
+  latitude            Decimal?      @db.Decimal(10, 7)
+  longitude           Decimal?      @db.Decimal(10, 7)
   /// JSON array of strings ("Highlights / Near by" bullets).
-  highlights       Json?
-  seoTitle         String?       @map("seo_title") @db.VarChar(160)
-  seoDescription   String?       @map("seo_description") @db.VarChar(320)
-  status           VentureStatus @default(DRAFT)
-  saleStatus       SaleStatus    @default(ENQUIRE) @map("sale_status")
-  displayOrder     Int           @default(0) @map("display_order")
-  createdAt        DateTime      @default(now()) @map("created_at")
-  updatedAt        DateTime      @updatedAt @map("updated_at")
-  updatedBy        String?       @map("updated_by") @db.VarChar(191)
+  highlights          Json?
+  seoTitle            String?       @map("seo_title") @db.VarChar(160)
+  seoDescription      String?       @map("seo_description") @db.VarChar(320)
+  status              VentureStatus @default(DRAFT)
+  saleStatus          SaleStatus    @default(ENQUIRE) @map("sale_status")
+  displayOrder        Int           @default(0) @map("display_order")
+  createdAt           DateTime      @default(now()) @map("created_at")
+  updatedAt           DateTime      @updatedAt @map("updated_at")
+  updatedBy           String?       @map("updated_by") @db.VarChar(191)
 
   images       VentureImage[]
   plots        Plot[]
@@ -120,6 +134,10 @@ model Venture {
   documents    Document[]
   galleryItems GalleryItem[]
   enquiries    Enquiry[]
+  stats        VentureStat[]
+  whyCards     VentureWhyCard[]
+  nearby       VentureNearby[]
+  phases       VenturePhase[]
 
   @@index([status])
   @@index([displayOrder])
@@ -127,26 +145,26 @@ model Venture {
 }
 
 model VentureImage {
-  id         Int       @id @default(autoincrement())
-  ventureId  Int       @map("venture_id")
-  type       ImageType @default(GALLERY)
+  id          Int       @id @default(autoincrement())
+  ventureId   Int       @map("venture_id")
+  type        ImageType @default(GALLERY)
   /// Original file, exactly as uploaded.
-  url        String    @db.VarChar(1000)
-  urlLarge   String?   @map("url_large") @db.VarChar(1000)
-  urlMedium  String?   @map("url_medium") @db.VarChar(1000)
-  urlThumb   String?   @map("url_thumb") @db.VarChar(1000)
-  width      Int?
-  height     Int?
-  alt        String?   @db.VarChar(300)
-  caption    String?   @db.VarChar(300)
-  sortOrder  Int       @default(0) @map("sort_order")
+  url         String    @db.VarChar(1000)
+  urlLarge    String?   @map("url_large") @db.VarChar(1000)
+  urlMedium   String?   @map("url_medium") @db.VarChar(1000)
+  urlThumb    String?   @map("url_thumb") @db.VarChar(1000)
+  width       Int?
+  height      Int?
+  alt         String?   @db.VarChar(300)
+  caption     String?   @db.VarChar(300)
+  sortOrder   Int       @default(0) @map("sort_order")
   /// JSON array of storage keys (original + variants) used to delete files.
-  storageKeys Json?    @map("storage_keys")
-  bytes      Int?
-  mimeType   String?   @map("mime_type") @db.VarChar(80)
-  createdAt  DateTime  @default(now()) @map("created_at")
-  updatedAt  DateTime  @updatedAt @map("updated_at")
-  updatedBy  String?   @map("updated_by") @db.VarChar(191)
+  storageKeys Json?     @map("storage_keys")
+  bytes       Int?
+  mimeType    String?   @map("mime_type") @db.VarChar(80)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  updatedBy   String?   @map("updated_by") @db.VarChar(191)
 
   venture Venture @relation(fields: [ventureId], references: [id], onDelete: Cascade)
 
@@ -158,6 +176,7 @@ model VentureImage {
 model Plot {
   id         Int        @id @default(autoincrement())
   ventureId  Int        @map("venture_id")
+  phaseId    Int?       @map("phase_id")
   plotNumber String     @map("plot_number") @db.VarChar(32)
   sizeSqYd   Decimal?   @map("size_sq_yd") @db.Decimal(10, 2)
   sizeSqFt   Decimal?   @map("size_sq_ft") @db.Decimal(10, 2)
@@ -173,9 +192,12 @@ model Plot {
   updatedAt  DateTime   @updatedAt @map("updated_at")
   updatedBy  String?    @map("updated_by") @db.VarChar(191)
 
-  venture Venture @relation(fields: [ventureId], references: [id], onDelete: Cascade)
+  venture  Venture       @relation(fields: [ventureId], references: [id], onDelete: Cascade)
+  phase    VenturePhase? @relation(fields: [phaseId], references: [id], onDelete: SetNull)
+  hotspots PlotHotspot[]
 
   @@unique([ventureId, plotNumber])
+  @@index([phaseId])
   @@index([ventureId])
   @@index([status])
   @@map("plots")
@@ -285,6 +307,9 @@ model Enquiry {
   plotInterested String?       @map("plot_interested") @db.VarChar(60)
   message        String?       @db.Text
   kind           String        @default("enquiry") @db.VarChar(20)
+  /// Where the lead came from: "enquiry" | "brochure" | "callback".
+  source         String        @default("enquiry") @db.VarChar(20)
+  visitDate      DateTime?     @map("visit_date") @db.Date
   sourcePath     String?       @map("source_path") @db.VarChar(300)
   status         EnquiryStatus @default(NEW)
   notes          String?       @db.Text
@@ -295,8 +320,102 @@ model Enquiry {
   venture Venture? @relation(fields: [ventureId], references: [id], onDelete: SetNull)
 
   @@index([status, createdAt])
+  @@index([source])
   @@index([ventureId])
   @@map("enquiries")
+}
+
+/// "About project" stat tiles (e.g. 20 / Acres). Empty values are hidden.
+model VentureStat {
+  id           Int      @id @default(autoincrement())
+  ventureId    Int      @map("venture_id")
+  label        String   @db.VarChar(80)
+  value        String   @db.VarChar(40)
+  displayOrder Int      @default(0) @map("display_order")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  updatedBy    String?  @map("updated_by") @db.VarChar(191)
+
+  venture Venture @relation(fields: [ventureId], references: [id], onDelete: Cascade)
+
+  @@index([ventureId, displayOrder])
+  @@map("venture_stats")
+}
+
+/// "Why invest" cards.
+model VentureWhyCard {
+  id           Int      @id @default(autoincrement())
+  ventureId    Int      @map("venture_id")
+  title        String   @db.VarChar(120)
+  text         String?  @db.Text
+  /// Icon key from src/lib/why-icons.tsx.
+  icon         String   @default("route") @db.VarChar(40)
+  displayOrder Int      @default(0) @map("display_order")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  updatedBy    String?  @map("updated_by") @db.VarChar(191)
+
+  venture Venture @relation(fields: [ventureId], references: [id], onDelete: Cascade)
+
+  @@index([ventureId, displayOrder])
+  @@map("venture_why_cards")
+}
+
+/// "Near by" places with distance.
+model VentureNearby {
+  id           Int      @id @default(autoincrement())
+  ventureId    Int      @map("venture_id")
+  label        String   @db.VarChar(200)
+  distanceText String?  @map("distance_text") @db.VarChar(60)
+  displayOrder Int      @default(0) @map("display_order")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  updatedBy    String?  @map("updated_by") @db.VarChar(191)
+
+  venture Venture @relation(fields: [ventureId], references: [id], onDelete: Cascade)
+
+  @@index([ventureId, displayOrder])
+  @@map("venture_nearby")
+}
+
+/// Phase / block of a layout, with its own layout image and plot hotspots.
+model VenturePhase {
+  id                Int      @id @default(autoincrement())
+  ventureId         Int      @map("venture_id")
+  name              String   @db.VarChar(80)
+  /// Layout image (original, full resolution) used for the hotspot map.
+  layoutImageUrl    String?  @map("layout_image_url") @db.VarChar(1000)
+  layoutImageLarge  String?  @map("layout_image_large") @db.VarChar(1000)
+  layoutImageWidth  Int?     @map("layout_image_width")
+  layoutImageHeight Int?     @map("layout_image_height")
+  storageKeys       Json?    @map("storage_keys")
+  displayOrder      Int      @default(0) @map("display_order")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+  updatedBy         String?  @map("updated_by") @db.VarChar(191)
+
+  venture  Venture       @relation(fields: [ventureId], references: [id], onDelete: Cascade)
+  plots    Plot[]
+  hotspots PlotHotspot[]
+
+  @@index([ventureId, displayOrder])
+  @@map("venture_phases")
+}
+
+/// Clickable plot shape on a phase layout image. Coordinates are percentages (0–100)
+/// of the image width/height: RECT {"x","y","w","h"}, POLYGON {"points":[[x,y],...]}.
+model PlotHotspot {
+  id        Int          @id @default(autoincrement())
+  plotId    Int          @map("plot_id")
+  phaseId   Int          @map("phase_id")
+  shapeType HotspotShape @default(RECT) @map("shape_type")
+  coords    Json         @map("coords_json")
+  updatedAt DateTime     @updatedAt @map("updated_at")
+  updatedBy String?      @map("updated_by") @db.VarChar(191)
+
+  plot  Plot         @relation(fields: [plotId], references: [id], onDelete: Cascade)
+  phase VenturePhase @relation(fields: [phaseId], references: [id], onDelete: Cascade)
+
+  @@index([phaseId])
+  @@index([plotId])
+  @@map("plot_hotspots")
 }
 
 /// Single row (id = 1) holding company-wide settings.
@@ -327,6 +446,11 @@ model SiteSetting {
   statTuda        Int?     @map("stat_tuda")
   statHappyBuyers Int?     @map("stat_happy_buyers")
   aboutText       String?  @map("about_text") @db.Text
+  /// Plot status colours (hex) used in the legend, chips and layout map.
+  colorAvailable  String   @default("#F97316") @map("color_available") @db.VarChar(9)
+  colorBooked     String   @default("#2563EB") @map("color_booked") @db.VarChar(9)
+  colorSold       String   @default("#DC2626") @map("color_sold") @db.VarChar(9)
+  colorHold       String   @default("#6B7280") @map("color_hold") @db.VarChar(9)
   updatedAt       DateTime @updatedAt @map("updated_at")
   updatedBy       String?  @map("updated_by") @db.VarChar(191)
 

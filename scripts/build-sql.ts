@@ -8,7 +8,16 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { amenities, galleryItems, locations, siteSettings, ventures } from "../prisma/seed-data";
+import {
+  amenities,
+  defaultPhase,
+  defaultWhyCards,
+  galleryItems,
+  locations,
+  nearbyFromHighlights,
+  siteSettings,
+  ventures,
+} from "../prisma/seed-data";
 
 const root = path.join(__dirname, "..");
 const migDir = path.join(root, "prisma", "migrations");
@@ -93,8 +102,35 @@ const vRows: Record<string, Val>[] = [];
 const iRows: Record<string, Val>[] = [];
 const pRows: Record<string, Val>[] = [];
 const aRows: Record<string, Val>[] = [];
+const statRows: Record<string, Val>[] = [];
+const whyRows: Record<string, Val>[] = [];
+const nearRows: Record<string, Val>[] = [];
+const phaseRows: Record<string, Val>[] = [];
 ventures.forEach((v, vi) => {
   const id = vi + 1;
+  const phase = defaultPhase(v);
+  let phaseId: number | null = null;
+  if (phase) {
+    phaseId = phaseRows.length + 1;
+    phaseRows.push({
+      id: phaseId,
+      venture_id: id,
+      name: phase.name,
+      layout_image_url: phase.image.url,
+      layout_image_large: phase.image.url,
+      layout_image_width: phase.image.width,
+      layout_image_height: phase.image.height,
+      display_order: 1,
+      updated_by: "seed",
+    });
+  }
+  v.stats?.forEach((st, n) => statRows.push({ venture_id: id, label: st.label, value: st.value, display_order: n + 1, updated_by: "seed" }));
+  defaultWhyCards.forEach((c, n) =>
+    whyRows.push({ venture_id: id, title: c.title, text: c.text, icon: c.icon, display_order: n + 1, updated_by: "seed" }),
+  );
+  (v.nearby ?? nearbyFromHighlights(v.highlights)).forEach((x, n) =>
+    nearRows.push({ venture_id: id, label: x.label, distance_text: x.distanceText ?? null, display_order: n + 1, updated_by: "seed" }),
+  );
   vRows.push({
     id,
     name: v.name,
@@ -119,6 +155,11 @@ ventures.forEach((v, vi) => {
     status: v.status,
     sale_status: v.saleStatus,
     display_order: v.displayOrder,
+    map_embed_url: null,
+    location_text: v.locationText ?? null,
+    brochure_url: v.brochure ?? null,
+    brochure_mime: v.brochure ? (v.brochure.endsWith(".pdf") ? "application/pdf" : "image/webp") : null,
+    brochure_preview_url: v.brochure && !v.brochure.endsWith(".pdf") ? v.brochure : null,
     updated_by: "seed",
   });
   v.images?.forEach((im, n) =>
@@ -137,6 +178,7 @@ ventures.forEach((v, vi) => {
   v.plots?.forEach((p, n) =>
     pRows.push({
       venture_id: id,
+      phase_id: phaseId,
       plot_number: p.plotNumber,
       status: p.status,
       facing: p.facing,
@@ -154,6 +196,10 @@ out += insert("ventures", vRows, stamps);
 out += insert("venture_images", iRows, stamps);
 out += insert("plots", pRows, stamps);
 out += insert("venture_amenities", aRows);
+out += insert("venture_phases", phaseRows, stamps);
+out += insert("venture_stats", statRows, { updated_at: NOW });
+out += insert("venture_why_cards", whyRows, { updated_at: NOW });
+out += insert("venture_nearby", nearRows, { updated_at: NOW });
 out += insert(
   "locations",
   locations.map((l, i) => ({

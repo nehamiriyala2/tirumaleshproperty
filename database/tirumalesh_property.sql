@@ -295,6 +295,135 @@ ALTER TABLE `enquiries` ADD CONSTRAINT `enquiries_venture_id_fkey` FOREIGN KEY (
 
 
 -- ---------------------------------------------------------------------
+-- Migration 20261129120000_venture_microsite
+-- ---------------------------------------------------------------------
+-- AlterTable
+ALTER TABLE `ventures` ADD COLUMN `brochure_mime` VARCHAR(80) NULL,
+    ADD COLUMN `brochure_preview_url` VARCHAR(1000) NULL,
+    ADD COLUMN `brochure_storage_keys` JSON NULL,
+    ADD COLUMN `brochure_url` VARCHAR(1000) NULL,
+    ADD COLUMN `location_text` TEXT NULL,
+    ADD COLUMN `map_embed_url` VARCHAR(2000) NULL;
+
+-- AlterTable
+ALTER TABLE `plots` ADD COLUMN `phase_id` INTEGER NULL;
+
+-- AlterTable
+ALTER TABLE `enquiries` ADD COLUMN `source` VARCHAR(20) NOT NULL DEFAULT 'enquiry',
+    ADD COLUMN `visit_date` DATE NULL;
+
+-- AlterTable
+ALTER TABLE `site_settings` ADD COLUMN `color_available` VARCHAR(9) NOT NULL DEFAULT '#F97316',
+    ADD COLUMN `color_booked` VARCHAR(9) NOT NULL DEFAULT '#2563EB',
+    ADD COLUMN `color_hold` VARCHAR(9) NOT NULL DEFAULT '#6B7280',
+    ADD COLUMN `color_sold` VARCHAR(9) NOT NULL DEFAULT '#DC2626';
+
+-- CreateTable
+CREATE TABLE `venture_stats` (
+    `id` INTEGER NOT NULL AUTO_INCREMENT,
+    `venture_id` INTEGER NOT NULL,
+    `label` VARCHAR(80) NOT NULL,
+    `value` VARCHAR(40) NOT NULL,
+    `display_order` INTEGER NOT NULL DEFAULT 0,
+    `updated_at` DATETIME(3) NOT NULL,
+    `updated_by` VARCHAR(191) NULL,
+
+    INDEX `venture_stats_venture_id_display_order_idx`(`venture_id`, `display_order`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `venture_why_cards` (
+    `id` INTEGER NOT NULL AUTO_INCREMENT,
+    `venture_id` INTEGER NOT NULL,
+    `title` VARCHAR(120) NOT NULL,
+    `text` TEXT NULL,
+    `icon` VARCHAR(40) NOT NULL DEFAULT 'route',
+    `display_order` INTEGER NOT NULL DEFAULT 0,
+    `updated_at` DATETIME(3) NOT NULL,
+    `updated_by` VARCHAR(191) NULL,
+
+    INDEX `venture_why_cards_venture_id_display_order_idx`(`venture_id`, `display_order`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `venture_nearby` (
+    `id` INTEGER NOT NULL AUTO_INCREMENT,
+    `venture_id` INTEGER NOT NULL,
+    `label` VARCHAR(200) NOT NULL,
+    `distance_text` VARCHAR(60) NULL,
+    `display_order` INTEGER NOT NULL DEFAULT 0,
+    `updated_at` DATETIME(3) NOT NULL,
+    `updated_by` VARCHAR(191) NULL,
+
+    INDEX `venture_nearby_venture_id_display_order_idx`(`venture_id`, `display_order`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `venture_phases` (
+    `id` INTEGER NOT NULL AUTO_INCREMENT,
+    `venture_id` INTEGER NOT NULL,
+    `name` VARCHAR(80) NOT NULL,
+    `layout_image_url` VARCHAR(1000) NULL,
+    `layout_image_large` VARCHAR(1000) NULL,
+    `layout_image_width` INTEGER NULL,
+    `layout_image_height` INTEGER NULL,
+    `storage_keys` JSON NULL,
+    `display_order` INTEGER NOT NULL DEFAULT 0,
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at` DATETIME(3) NOT NULL,
+    `updated_by` VARCHAR(191) NULL,
+
+    INDEX `venture_phases_venture_id_display_order_idx`(`venture_id`, `display_order`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `plot_hotspots` (
+    `id` INTEGER NOT NULL AUTO_INCREMENT,
+    `plot_id` INTEGER NOT NULL,
+    `phase_id` INTEGER NOT NULL,
+    `shape_type` ENUM('RECT', 'POLYGON') NOT NULL DEFAULT 'RECT',
+    `coords_json` JSON NOT NULL,
+    `updated_at` DATETIME(3) NOT NULL,
+    `updated_by` VARCHAR(191) NULL,
+
+    INDEX `plot_hotspots_phase_id_idx`(`phase_id`),
+    INDEX `plot_hotspots_plot_id_idx`(`plot_id`),
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateIndex
+CREATE INDEX `plots_phase_id_idx` ON `plots`(`phase_id`);
+
+-- CreateIndex
+CREATE INDEX `enquiries_source_idx` ON `enquiries`(`source`);
+
+-- AddForeignKey
+ALTER TABLE `plots` ADD CONSTRAINT `plots_phase_id_fkey` FOREIGN KEY (`phase_id`) REFERENCES `venture_phases`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `venture_stats` ADD CONSTRAINT `venture_stats_venture_id_fkey` FOREIGN KEY (`venture_id`) REFERENCES `ventures`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `venture_why_cards` ADD CONSTRAINT `venture_why_cards_venture_id_fkey` FOREIGN KEY (`venture_id`) REFERENCES `ventures`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `venture_nearby` ADD CONSTRAINT `venture_nearby_venture_id_fkey` FOREIGN KEY (`venture_id`) REFERENCES `ventures`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `venture_phases` ADD CONSTRAINT `venture_phases_venture_id_fkey` FOREIGN KEY (`venture_id`) REFERENCES `ventures`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `plot_hotspots` ADD CONSTRAINT `plot_hotspots_plot_id_fkey` FOREIGN KEY (`plot_id`) REFERENCES `plots`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `plot_hotspots` ADD CONSTRAINT `plot_hotspots_phase_id_fkey` FOREIGN KEY (`phase_id`) REFERENCES `venture_phases`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+
+-- ---------------------------------------------------------------------
 -- Prisma migration history (lets `prisma migrate deploy` see this schema as applied)
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `_prisma_migrations` (
@@ -310,7 +439,8 @@ CREATE TABLE IF NOT EXISTS `_prisma_migrations` (
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 INSERT INTO `_prisma_migrations` (`id`, `checksum`, `finished_at`, `migration_name`, `logs`, `rolled_back_at`, `started_at`, `applied_steps_count`) VALUES
-  ('8e649bf2-8ec1-4ad3-9f76-18574516b931', 'e1985ae7500383d4bf75305b7122bcc96dc09500d4866e1473a38e855a059e19', CURRENT_TIMESTAMP(3), '20261129000000_init', NULL, NULL, CURRENT_TIMESTAMP(3), 1);
+  ('0314e1cb-cdfe-4b40-be88-869cc3ef7fc1', 'e1985ae7500383d4bf75305b7122bcc96dc09500d4866e1473a38e855a059e19', CURRENT_TIMESTAMP(3), '20261129000000_init', NULL, NULL, CURRENT_TIMESTAMP(3), 1),
+  ('34c8e826-ed33-40fc-87b8-361fd3100cb9', 'c3387fa2f2ae64a1b63f1d0ef669e54a7ccd398f5684cc12005b77ee7107b6a5', CURRENT_TIMESTAMP(3), '20261129120000_venture_microsite', NULL, NULL, CURRENT_TIMESTAMP(3), 1);
 
 -- ---------------------------------------------------------------------
 -- Seed data
@@ -334,44 +464,62 @@ INSERT INTO `amenities` (`id`, `key`, `name`, `name_te`, `sort_order`) VALUES
   (16, 'swimming_pool', 'Swimming pool', 'స్విమ్మింగ్ పూల్', 16),
   (17, 'easy_access', 'Easy access to bus, rail & airport', 'బస్, రైలు, విమానాశ్రయానికి సులభ రవాణా', 17);
 
-INSERT INTO `ventures` (`id`, `name`, `slug`, `location`, `address`, `short_description`, `long_description`, `price_text`, `price_value`, `price_unit`, `plot_size_range`, `approval_type`, `approval_number`, `total_plots`, `developer_name`, `marketed_by`, `map_link`, `highlights`, `seo_title`, `seo_description`, `status`, `sale_status`, `display_order`, `updated_by`, `created_at`, `updated_at`) VALUES
-  (1, 'Sri Sai Satya Puram', 'sri-sai-satya-puram', 'Renigunta', 'Near Renigunta, Tirupati District, Andhra Pradesh', 'Residential open plots near Renigunta. Contact our team for the layout, plot sizes and current availability.', 'Sri Sai Satya Puram offers residential open plots near Renigunta, with quick access to Tirupati.\n\nThe full layout, photographs and plot list will be published here as soon as they are verified. Register your interest and our team will share details directly.', '₹65,000 per ankanam', 65000, 'PER_ANKANAM', NULL, NULL, NULL, NULL, NULL, NULL, NULL, '["Near Renigunta","Quick access to Tirupati"]', 'Sri Sai Satya Puram — Open Plots near Renigunta', 'Residential open plots at Sri Sai Satya Puram near Renigunta, Tirupati. ₹65,000 per ankanam. Enquire for availability.', 'PUBLISHED', 'AVAILABLE', 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
-  (2, 'E-City', 'e-city-renigunta', 'Renigunta', 'Beside NH-71 (Tirupati – Srikalahasti road), near Renigunta, Andhra Pradesh', 'A gated layout beside NH-71 near Renigunta, with an entrance arch, compound wall, black-top roads and a landscaped park.', 'A compact residential layout beside NH-71, with 40 ft internal roads, two park areas and a proposed 60 ft road on one side.\n\nThe site already has an entrance arch with gate, a compound wall, black-top roads and a park with a gazebo (see site photographs).', NULL, NULL, NULL, '30 ft frontage, approx. 41–43 ft depth (plots 9–13)', 'TUDA', NULL, NULL, NULL, NULL, NULL, '["Beside 6-lane NH-71 (Tirupati – Srikalahasti road)","Adjacent to the International Airport (as per brochure)","Beside Tirupati Electronic Hub (as per brochure)","15 min from Tirupati; 5 min from Renigunta Junction (as per brochure)","Near IIT Tirupati, IISER, IIDT, Skill Development University and Culinary University","Visakha – Chennai Industrial Corridor","Srikalahasti Temple","TUDA-approved 4-acre layout (as per brochure)"]', 'E-City Renigunta — Gated Plots beside NH-71', 'Gated residential layout beside NH-71 near Renigunta with entrance arch, compound wall, black-top roads and a landscaped park.', 'PUBLISHED', 'AVAILABLE', 2, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
-  (3, 'R. Mallavaram Venture', 'r-mallavaram', 'R. Mallavaram', 'R. Mallavaram, near Tirupati, Andhra Pradesh', 'A two-phase residential layout with a grid of 40 ft roads and a range of plot sizes.', 'The layout is planned in two phases, with every plot facing a 40 ft road.\n\nContact our team for the plots currently open in each phase.', NULL, NULL, NULL, 'Approx. 30–48 ft frontage × 45–55 ft depth, larger corner plots', NULL, NULL, NULL, NULL, NULL, NULL, '["Phase 1 & Phase 2 planning","Every plot on a 40 ft road","Park area"]', 'R. Mallavaram Venture — Residential Plots near Tirupati', 'Two-phase residential layout at R. Mallavaram near Tirupati with 40 ft roads and a range of plot sizes.', 'PUBLISHED', 'ENQUIRE', 3, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
-  (4, 'Venture 4 (draft)', 'venture-4', NULL, NULL, 'Placeholder — fill in the details, upload images and publish from the admin panel.', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '[]', NULL, NULL, 'DRAFT', 'ENQUIRE', 4, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
-  (5, 'Divene City', 'divene-city', 'Srikalahasti', 'Near Srikalahasti Temple, Andhra Pradesh', 'Residential plots about 6 km from Srikalahasti Temple, with roughly 1 km of road to the six-lane highway near Urandur.', 'A residential layout in the Srikalahasti area, approximately 6 km from the Srikalahasti Temple.\n\nAn approximately 1 km road links the site to the six-lane highway near Urandur.', NULL, NULL, NULL, 'Approx. 27–40 ft frontage × 40–60 ft depth', NULL, NULL, NULL, NULL, NULL, NULL, '["Approx. 6 km from Srikalahasti Temple","Approx. 1 km road to the six-lane highway near Urandur","Opp. IIT Tirupati; adjacent to IISER Tirupati (as per brochure)","International Airport (10 km, as per brochure)","Adjacent to the Visakhapatnam – Chennai Industrial Corridor"]', NULL, NULL, 'DRAFT', 'ENQUIRE', 5, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
-  (6, 'Science City', 'science-city', 'IIT Tirupati corridor', 'Near IIT Tirupati, Urandur – Srikalahasti road, Andhra Pradesh', 'A large planned layout along the Urandur – Srikalahasti master plan road, opposite IIT Tirupati as per the brochure.', 'A planned residential layout with 40 ft roads, a large central garden and utility areas.\n\nIt sits along the existing 60 ft road, which is proposed to become the 100 ft major district master plan road (Urandur – Srikalahasti).', NULL, NULL, NULL, 'Mostly 30 ft frontage × 40–60 ft depth', NULL, NULL, NULL, NULL, NULL, NULL, '["Existing 60 ft road, proposed as the 100 ft master plan road (Urandur – Srikalahasti)","Opp. IIT Tirupati; adjacent to IISER Tirupati (as per brochure)","Govt. Electronic Hub; Automobile SEZ (5 km, as per brochure)","Connected to NH 565 & NH 71 (6-lane roads)"]', NULL, NULL, 'DRAFT', 'ENQUIRE', 6, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
-  (7, 'White Field Layout', 'white-field-layout', 'Airport area', 'Kurakaluva village, Renigunta Mandal — near the airport, opp. Culinary Institute', 'A large TUDA-approved layout near the airport, opposite the Culinary Institute, with two parks and 40 ft roads.', 'White Fields layout in Kurakaluva village, Renigunta Mandal, near Tirupati International Airport.\n\nThe layout plan records a total extent of 17.75 acres, with two park areas and 40 ft internal roads, along the existing 100 ft road towards Naidupet.', NULL, NULL, NULL, NULL, 'TUDA', NULL, NULL, NULL, NULL, NULL, '["Near the airport","Opposite the Culinary Institute","Along the existing 100 ft road towards Naidupet"]', NULL, NULL, 'DRAFT', 'ENQUIRE', 7, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
-  (8, 'Opp. Amaraja Hospital', 'opp-amaraja-hospital', 'Tirupati', 'Opposite Amaraja Hospital', 'Residential plots opposite Amaraja Hospital. Contact our team for the layout and current availability.', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '["Opposite Amaraja Hospital"]', NULL, NULL, 'DRAFT', 'ENQUIRE', 8, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
-  (9, 'Venture 9 (draft)', 'venture-9', NULL, NULL, 'Placeholder — fill in the details, upload images and publish from the admin panel.', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '[]', NULL, NULL, 'DRAFT', 'ENQUIRE', 9, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
-  (10, 'Venture 10 (draft)', 'venture-10', NULL, NULL, 'Placeholder — fill in the details, upload images and publish from the admin panel.', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '[]', NULL, NULL, 'DRAFT', 'ENQUIRE', 10, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
-  (11, 'R. Agraharam Layout', 'r-agraharam-layout', 'Renigunta', 'Sy. No. 362/3B, 3B2, 3B3, Karakambadi group, R. Agraharam village, Renigunta Mandal', 'A TUDA-approved residential layout near Renigunta with 40 ft internal roads and a dedicated park.', 'Residential layout in Sy. No. 362/3B, 3B2 and 3B3 of the Karakambadi group, R. Agraharam village, Renigunta Mandal.\n\nThe approved layout plan records a total extent of Ac 15.20, including an Ac 1.52 park and 40 ft internal roads.', NULL, NULL, NULL, NULL, 'TUDA', 'L.P. No. 15/G1/2015', NULL, NULL, NULL, NULL, '["Location plan shows the site near Renigunta Railway Junction","Existing road earmarked for widening to 60 ft","TUDA master plan 80 ft road and NH-716 alongside"]', NULL, NULL, 'DRAFT', 'ENQUIRE', 99, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3));
+INSERT INTO `ventures` (`id`, `name`, `slug`, `location`, `address`, `short_description`, `long_description`, `price_text`, `price_value`, `price_unit`, `plot_size_range`, `approval_type`, `approval_number`, `total_plots`, `developer_name`, `marketed_by`, `map_link`, `highlights`, `seo_title`, `seo_description`, `status`, `sale_status`, `display_order`, `map_embed_url`, `location_text`, `brochure_url`, `brochure_mime`, `brochure_preview_url`, `updated_by`, `created_at`, `updated_at`) VALUES
+  (1, 'Sri Sai Satya Puram', 'sri-sai-satya-puram', 'Renigunta', 'Near Renigunta, Tirupati District, Andhra Pradesh', 'Residential open plots near Renigunta. Contact our team for the layout, plot sizes and current availability.', 'Sri Sai Satya Puram offers residential open plots near Renigunta, with quick access to Tirupati.\n\nThe full layout, photographs and plot list will be published here as soon as they are verified. Register your interest and our team will share details directly.', '₹66,000 per ankanam (launching offer) · Regular ₹69,000', 66000, 'PER_ANKANAM', NULL, NULL, NULL, NULL, NULL, NULL, NULL, '["Near Renigunta","Quick access to Tirupati"]', 'Sri Sai Satya Puram — Open Plots near Renigunta', 'Residential open plots at Sri Sai Satya Puram near Renigunta, Tirupati. Launching offer ₹66,000 per ankanam (regular ₹69,000). Enquire for availability.', 'PUBLISHED', 'AVAILABLE', 1, NULL, NULL, NULL, NULL, NULL, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (2, 'E-City', 'e-city-renigunta', 'Renigunta', 'Beside NH-71 (Tirupati – Srikalahasti road), near Renigunta, Andhra Pradesh', 'A gated layout beside NH-71 near Renigunta, with an entrance arch, compound wall, black-top roads and a landscaped park.', 'A compact residential layout beside NH-71, with 40 ft internal roads, two park areas and a proposed 60 ft road on one side.\n\nThe site already has an entrance arch with gate, a compound wall, black-top roads and a park with a gazebo (see site photographs).', NULL, NULL, NULL, '30 ft frontage, approx. 41–43 ft depth (plots 9–13)', 'TUDA', NULL, NULL, NULL, NULL, NULL, '["Beside 6-lane NH-71 (Tirupati – Srikalahasti road)","Adjacent to the International Airport (as per brochure)","Beside Tirupati Electronic Hub (as per brochure)","15 min from Tirupati; 5 min from Renigunta Junction (as per brochure)","Near IIT Tirupati, IISER, IIDT, Skill Development University and Culinary University","Visakha – Chennai Industrial Corridor","Srikalahasti Temple","TUDA-approved 4-acre layout (as per brochure)"]', 'E-City Renigunta — Gated Plots beside NH-71', 'Gated residential layout beside NH-71 near Renigunta with entrance arch, compound wall, black-top roads and a landscaped park.', 'PUBLISHED', 'AVAILABLE', 2, NULL, NULL, '/images/ventures/e-city-renigunta/layout-brochure.webp', 'image/webp', '/images/ventures/e-city-renigunta/layout-brochure.webp', 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (3, 'R. Mallavaram Venture', 'r-mallavaram', 'R. Mallavaram', 'R. Mallavaram, near Tirupati, Andhra Pradesh', 'A two-phase residential layout with a grid of 40 ft roads and a range of plot sizes.', 'The layout is planned in two phases, with every plot facing a 40 ft road.\n\nContact our team for the plots currently open in each phase.', NULL, NULL, NULL, 'Approx. 30–48 ft frontage × 45–55 ft depth, larger corner plots', NULL, NULL, NULL, NULL, NULL, NULL, '["Phase 1 & Phase 2 planning","Every plot on a 40 ft road","Park area"]', 'R. Mallavaram Venture — Residential Plots near Tirupati', 'Two-phase residential layout at R. Mallavaram near Tirupati with 40 ft roads and a range of plot sizes.', 'PUBLISHED', 'ENQUIRE', 3, NULL, NULL, NULL, NULL, NULL, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (4, 'Prakruthi Siri — Macadamia Farm Plots (Phase 1)', 'prakruthi-siri-macadamia-farm-plots', 'Mannavaram', 'Near NTPCL, BHEL, Mannavaram and Nimmarallapalli, Tirupati District, Andhra Pradesh', '11-cent farm plots in a macadamia estate near NTPCL, BHEL and Mannavaram, each planted with 40 macadamia trees, with a plantation maintenance agreement.', 'Prakruthi Siri (Phase 1) offers 11-cent farm plots in a macadamia plantation estate near NTPCL, BHEL and Mannavaram. Each plot is registered in your name and comes planted with 40 macadamia trees.\n\nAs per the developer''s brochure, the land is held under a 40-year agreement, the crop is expected from the 4th year, and full plantation maintenance and security are handled by G S Green Gold Agro Farms. Income figures quoted in the brochure are the developer''s projections — please ask our team for the written agreement before investing.', '₹9,99,000 per 11-cent farm plot (spot registration)', 999000, 'TOTAL', '11 cents (with 40 macadamia plants)', NULL, NULL, NULL, NULL, NULL, NULL, '["Near NTPCL, BHEL, Mannavaram and Nimmarallapalli","40 macadamia plants on every 11-cent farm plot","40-year agreement; crop income from the 4th year (as per brochure)","Plantation maintenance and security by G S Green Gold Agro Farms (as per brochure)","Limited plots available"]', 'Prakruthi Siri Macadamia Farm Plots near Mannavaram, Tirupati', '11-cent macadamia farm plots with 40 plants each near NTPCL, BHEL and Mannavaram, Tirupati. ₹9,99,000 per plot with spot registration.', 'PUBLISHED', 'AVAILABLE', 4, NULL, NULL, NULL, NULL, NULL, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (5, 'Divene City', 'divene-city', 'Srikalahasti', 'Near Srikalahasti Temple, Andhra Pradesh', 'Residential plots about 6 km from Srikalahasti Temple, with roughly 1 km of road to the six-lane highway near Urandur.', 'A residential layout in the Srikalahasti area, approximately 6 km from the Srikalahasti Temple.\n\nAn approximately 1 km road links the site to the six-lane highway near Urandur.', NULL, NULL, NULL, 'Approx. 27–40 ft frontage × 40–60 ft depth', NULL, NULL, NULL, NULL, NULL, NULL, '["Approx. 6 km from Srikalahasti Temple","Approx. 1 km road to the six-lane highway near Urandur","Opp. IIT Tirupati; adjacent to IISER Tirupati (as per brochure)","International Airport (10 km, as per brochure)","Adjacent to the Visakhapatnam – Chennai Industrial Corridor"]', NULL, NULL, 'DRAFT', 'ENQUIRE', 11, NULL, NULL, NULL, NULL, NULL, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (6, 'Science City', 'science-city', 'IIT Tirupati corridor', 'Near IIT Tirupati, Urandur – Srikalahasti road, Andhra Pradesh', 'A large planned layout along the Urandur – Srikalahasti master plan road, opposite IIT Tirupati as per the brochure.', 'A planned residential layout with 40 ft roads, a large central garden and utility areas.\n\nIt sits along the existing 60 ft road, which is proposed to become the 100 ft major district master plan road (Urandur – Srikalahasti).', NULL, NULL, NULL, 'Mostly 30 ft frontage × 40–60 ft depth', 'TUDA', NULL, NULL, NULL, NULL, NULL, '["Well-designed, TUDA-approved 20-acre layout (as per brochure)","Existing 60 ft road, proposed as the 100 ft master plan road (Urandur – Srikalahasti)","Opp. IIT Tirupati; adjacent to IISER Tirupati","Govt. Electronic Hub; Automobile SEZ (5 km)","Indian Culinary Institute; IIDT (International Institute of Digital Technology)","International Airport (10 km); Rockman Industries Limited (2 km)","Proposed Science & Environment University; proposed A.P. Tourism University; proposed ITIR","Connected to NH 565 & NH 71 (6-lane roads)","Adjacent to the Visakhapatnam – Chennai Industrial Corridor","AP Small Scale Industrial Hub; AP Skill Development Center"]', NULL, NULL, 'PUBLISHED', 'AVAILABLE', 5, NULL, NULL, '/images/ventures/science-city/layout-plan.webp', 'image/webp', '/images/ventures/science-city/layout-plan.webp', 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (7, 'White Field Layout', 'white-field-layout', 'Airport area', 'Kurakaluva village, Renigunta Mandal — near the airport, opp. Culinary Institute', 'A large TUDA-approved layout near the airport, opposite the Culinary Institute, with two parks and 40 ft roads.', 'White Fields layout in Kurakaluva village, Renigunta Mandal, near Tirupati International Airport.\n\nThe layout plan records a total extent of 17.75 acres, with two park areas and 40 ft internal roads, along the existing 100 ft road towards Naidupet.', NULL, NULL, NULL, NULL, 'TUDA', NULL, NULL, NULL, NULL, NULL, '["Near the airport","Opposite the Culinary Institute","Along the existing 100 ft road towards Naidupet"]', NULL, NULL, 'DRAFT', 'ENQUIRE', 12, NULL, NULL, NULL, NULL, NULL, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (8, 'Opp. Amaraja Hospital', 'opp-amaraja-hospital', 'Tirupati', 'Opposite Amaraja Hospital', 'Residential plots opposite Amaraja Hospital. Contact our team for the layout and current availability.', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '["Opposite Amaraja Hospital"]', NULL, NULL, 'DRAFT', 'ENQUIRE', 13, NULL, NULL, NULL, NULL, NULL, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (9, 'Mithra Estates — Estate 2', 'mithra-estates-thondamanadu', 'Thondamanadu', 'Thondamanadu, near Srikalahasti, Tirupati District, Andhra Pradesh', 'A TUDA-approved gated layout at Thondamanadu with 300+ villa plots from 1800 sq ft, beside Sri Ramanujacharya Group of Educational Institutes.', 'Estate 2 is a TUDA-approved, gated residential layout in the fast-growing Thondamanadu zone, with 40 ft and 30 ft CC roads, parks and a children''s play area.\n\nThe site is adjacent to the Sri Ramanujacharya Group of Educational Institutes, about 5 minutes from the national highway and 10 minutes from Srikalahasti town (as per the brochure).', NULL, NULL, NULL, '1800 sq ft onwards', 'TUDA', NULL, NULL, NULL, NULL, NULL, '["Adjacent to Sri Ramanujacharya Group of Educational Institutes","15 min drive to Tirupati International Airport","5 min drive to the national highway (Tirupati – Srikalahasti 6-lane NH-71)","10 min drive to Srikalahasti town; 25 min to Tirupati Smart City","15 min drive to IIT Tirupati","15 min drive to the Electronics Manufacturing Cluster","5 min drive to TTD Sri Prasanna Venkateswara Swamy Temple, Thondamanadu","20 min drive to Gudimallam Parasurameswara Temple; 90 min to Sri City"]', 'Mithra Estates Estate 2, Thondamanadu — TUDA Approved Villa Plots', 'TUDA-approved gated layout at Thondamanadu near Srikalahasti with villa plots from 1800 sq ft, 40 & 30 ft CC roads, parks and CCTV.', 'PUBLISHED', 'AVAILABLE', 6, NULL, NULL, '/images/ventures/mithra-estates-thondamanadu/highlights-location-map.webp', 'image/webp', '/images/ventures/mithra-estates-thondamanadu/highlights-location-map.webp', 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (10, 'Sree Sathaya Sai Purram', 'sree-sathaya-sai-purram', 'Renigunta', 'Renigunta North City — Sy. No. 362/3B, 3B2, 3B3, Karakambadi group, Agraharam village, Renigunta Mandal, Tirupati District', 'A TUDA-approved 15.2-acre gated layout at Renigunta North City with 40 ft roads, a park and clear title. Launching offer ₹66,000 per ankanam.', 'Open plots and individual houses in a TUDA-approved residential layout (L.P. No. 15/G1/2015) at Renigunta North City, spread over 15.2 acres with 40 ft roads and a large park.\n\nThe layout lies along the existing 60 ft road beside the Chennai – Hyderabad NH-716, minutes from Renigunta Railway Junction and Tirupati International Airport.', '₹66,000 per ankanam (launching offer) · Regular ₹69,000', 66000, 'PER_ANKANAM', '33 ft – 45 ft frontage (1 ankanam = 36 sq ft)', 'TUDA', 'L.P. No. 15/G1/2015', NULL, NULL, NULL, NULL, '["2 mins drive to Amara Multispeciality Hospital","5 mins drive to Renigunta Railway Junction","7 mins drive to Tirupati International Airport","7 mins drive to the upcoming Tirupati Mega MICE project","10 mins drive to the upcoming Judiciary Complex and International Sports Complex","15 mins drive to Alipiri, TTD, Tirupati","20 mins drive to IIT Tirupati","Beside the Chennai – Hyderabad NH-716"]', 'Sree Sathaya Sai Purram, Renigunta — TUDA Approved Plots', 'TUDA-approved (L.P. No. 15/G1/2015) 15.2-acre gated layout at Renigunta North City. Launching offer ₹66,000 per ankanam, regular ₹69,000.', 'PUBLISHED', 'AVAILABLE', 7, NULL, NULL, '/images/ventures/sree-sathaya-sai-purram/brochure-cover.webp', 'image/webp', '/images/ventures/sree-sathaya-sai-purram/brochure-cover.webp', 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (11, 'Red Sandalwood Farmland — Kings of Next Generations', 'red-sandalwood-farmland', NULL, NULL, 'Red sandalwood (Pterocarpus santalinus) farmland plots. Contact our team for the location, plot sizes and pricing.', 'Own farmland planted with red sandalwood (Pterocarpus santalinus), a tree native to southern India that is prized for its rich red colour and used in woodworking, dyeing and traditional medicine.\n\nAs per the developer''s brochure, the project is backed by a complete red sandalwood products business (soaps, cosmetics, idols, beads and wood). Ask our team for the exact location, plot sizes, pricing and agreement terms.', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '["Red sandalwood (Pterocarpus santalinus) plantation farmland","Developer runs a red sandalwood products industry (as per brochure)","ISO 9001:2015 certified developer (as per brochure)"]', 'Red Sandalwood Farmland Plots — Tirumalesh Developers', 'Red sandalwood (Pterocarpus santalinus) farmland plots. Enquire for location, plot sizes and pricing.', 'PUBLISHED', 'ENQUIRE', 8, NULL, NULL, NULL, NULL, NULL, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (12, 'Cloud City', 'cloud-city', 'Pallam Peta, Yerpedu', 'Off the Yerpedu – Venkatagiri – Mumbai National Highway, near Pallam Peta Junction, Tirupati District', 'A DTCP-approved residential and farmhouse layout near Pallam Peta Junction, with resort amenities — swimming pool, club house and kids'' play area.', 'Cloud City combines a residential layout and a farmhouse layout off the Yerpedu – Venkatagiri – Mumbai National Highway, minutes from Pallam Peta Junction, IIT, IISER and the proposed IT Hub & DRDO.\n\nThe residential project has a grand entrance arch, all-round compound wall, 33 ft black-top roads, electricity, water connection to all sites and avenue plantation. The farmhouse project offers movable cottages / traditional houses with 33 ft metal roads and plantation in sites. Common amenities include a swimming pool, club house & resorts, kids'' play area, open stage, senior citizen area and lotus pond.', NULL, NULL, NULL, NULL, 'DTCP', 'L.P. No. 9/2020/A', NULL, NULL, NULL, NULL, '["Near the Yerpedu – Mumbai (via Venkatagiri) National Highway","Near IIT, IISER and the proposed IT Hub & DRDO","In the Yerpedu – Srikalahasti node of the Vizag – Chennai and Chennai – Bangalore coastal corridors","NBPPL in close proximity; near Hilltop SEZ (Footwear India Pvt. Ltd.)","About 20 min drive to Tirupati International Airport"]', 'Cloud City — DTCP Approved Residential & Farmhouse Plots near Pallam Peta', 'DTCP-approved (L.P. No. 9/2020/A) residential and farmhouse layout near Pallam Peta Junction, Yerpedu, with swimming pool, club house and 24/7 security.', 'PUBLISHED', 'AVAILABLE', 9, NULL, NULL, '/images/ventures/cloud-city/location-map.webp', 'image/webp', '/images/ventures/cloud-city/location-map.webp', 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (13, 'Aadya Nagar', 'aadya-nagar', 'Pallam Peta, Yerpedu', 'Sy. No. 38/1, 39/1,2, 41/1, 42/10 & 43/2A & 3, Yerpedu Mandal, Tirupati District — beside Pallam Peta Junction on the Yerpedu – Venkatagiri – Mumbai Highway', 'A TUDA-approved layout beside Pallam Peta Junction, near IIT & IISER, with 40 ft BT roads and a park. Ready for registration.', 'Aadya Nagar is a TUDA-approved residential layout beside Pallam Peta Junction on the Yerpedu – Venkatagiri – Mumbai Highway road, close to the IIT and IISER institutes.\n\nThe layout has clear title, 100% Vastu, an entrance gate with arch, an all-round compound wall, 24/7 security, a park with avenue plantation, 40 ft BT roads, sewerage and rainwater drains, electricity and water line connections. Plots are ready for registration.', NULL, NULL, NULL, NULL, 'TUDA', NULL, NULL, NULL, NULL, NULL, '["2 min to the prestigious DRDO","Next to the proposed IT Hub and proposed Tourism University","5 min to the central institutes IIT & IISER","5 min to Hilltop SEZ (Footwear India Pvt. Ltd.)","15 min drive to Tirupati International Airport","Vizag – Chennai Coastal Corridor project in 24,000 acres","2 min to CMR ECO Pvt. Ltd."]', 'Aadya Nagar, Pallam Peta — TUDA Approved Plots near IIT & IISER', 'TUDA-approved layout beside Pallam Peta Junction near IIT & IISER Tirupati, with 40 ft BT roads, park and 24/7 security. Ready for registration.', 'PUBLISHED', 'AVAILABLE', 10, NULL, NULL, '/images/ventures/aadya-nagar/brochure-cover.webp', 'image/webp', '/images/ventures/aadya-nagar/brochure-cover.webp', 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (14, 'R. Agraharam Layout', 'r-agraharam-layout', 'Renigunta', 'Sy. No. 362/3B, 3B2, 3B3, Karakambadi group, R. Agraharam village, Renigunta Mandal', 'A TUDA-approved residential layout near Renigunta with 40 ft internal roads and a dedicated park.', 'Residential layout in Sy. No. 362/3B, 3B2 and 3B3 of the Karakambadi group, R. Agraharam village, Renigunta Mandal.\n\nThe approved layout plan records a total extent of Ac 15.20, including an Ac 1.52 park and 40 ft internal roads.', NULL, NULL, NULL, NULL, 'TUDA', 'L.P. No. 15/G1/2015', NULL, NULL, NULL, NULL, '["Location plan shows the site near Renigunta Railway Junction","Existing road earmarked for widening to 60 ft","TUDA master plan 80 ft road and NH-716 alongside"]', NULL, NULL, 'DRAFT', 'ENQUIRE', 99, NULL, NULL, NULL, NULL, NULL, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3));
 
 INSERT INTO `venture_images` (`venture_id`, `type`, `url`, `width`, `height`, `alt`, `caption`, `sort_order`, `updated_by`, `created_at`, `updated_at`) VALUES
   (2, 'COVER', '/images/ecity-entrance.webp', 1600, 900, 'E-City entrance arch with gate, compound wall and project signboard', 'Entrance arch & compound wall', 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
   (2, 'SITE_PHOTO', '/images/ecity-park-gazebo.webp', 1600, 900, 'Landscaped park with tiled-roof gazebo and black-top path at E-City', 'Park & gazebo', 2, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
   (2, 'LAYOUT', '/images/ecity-layout-available.webp', 1216, 804, 'E-City layout beside NH-71 with plots 9 to 13 highlighted in yellow', 'Layout — available plots highlighted in yellow', 3, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
   (2, 'LAYOUT', '/images/ecity-layout.webp', 1085, 620, 'E-City layout plan with park, 40 ft roads and proposed 60 ft road', 'Full layout plan', 4, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (2, 'LAYOUT', '/images/ventures/e-city-renigunta/layout-brochure.webp', 899, 1599, 'E-City brochure layout beside NH-71 with park, 40 ft roads, features and nearby landmarks (photographed sideways)', 'Brochure layout with features', 5, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
   (3, 'COVER', '/images/r-mallavaram-layout.webp', 1200, 1600, 'Phase 1 and Phase 2 layout plan with 40 ft roads and marked plots', 'Phase 1 & Phase 2 layout', 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
   (3, 'LAYOUT', '/images/r-mallavaram-layout.webp', 1200, 1600, 'Phase 1 and Phase 2 layout plan with 40 ft roads and marked plots', 'Phase 1 & Phase 2 layout', 2, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
   (5, 'COVER', '/images/divene-layout-marked.webp', 1200, 1600, 'Layout plan with marked plots, 40 ft roads, 9 m roads and park', 'Layout plan — marked plots', 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
   (5, 'LAYOUT', '/images/divene-layout-marked.webp', 1200, 1600, 'Layout plan with marked plots, 40 ft roads, 9 m roads and park', 'Layout plan — marked plots', 2, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
   (5, 'BROCHURE', '/images/divene-brochure.webp', 1200, 1599, 'Project brochure with layout beside the Urandur–Srikalahasti master plan road and nearby landmarks', 'Project brochure', 3, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
-  (6, 'COVER', '/images/science-city-brochure.webp', 1819, 1195, 'Science City layout brochure with highlighted plots, features and nearby landmarks', 'Science City layout brochure', 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
-  (6, 'LAYOUT', '/images/science-city-brochure.webp', 1819, 1195, 'Science City layout brochure with highlighted plots, features and nearby landmarks', 'Science City layout brochure', 2, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
-  (6, 'LAYOUT', '/images/science-city-location-map.webp', 720, 680, 'Location map showing Science City near Jangalapalli, IIT Tirupati and IISER', 'Location map', 3, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (6, 'COVER', '/images/ventures/science-city/entrance-arch.webp', 899, 683, 'Science City entrance arch with gate and project signboard (artist''s impression from the brochure)', 'Entrance arch', 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (6, 'LAYOUT', '/images/ventures/science-city/layout-plan.webp', 899, 1599, 'Science City layout plan along the Urandur – Srikalahasti 100 ft master plan road, with features and nearby landmarks (photographed sideways)', 'Layout plan with features & near by', 2, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (6, 'BROCHURE', '/images/ventures/science-city/route-map.webp', 899, 887, 'Science City route map near Jangalapalli village, IIT Tirupati, IISER, the 100 ft Srikalahasti road and NH-71', 'Route map', 3, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (6, 'LAYOUT', '/images/science-city-brochure.webp', 1819, 1195, 'Science City layout brochure with highlighted plots, features and nearby landmarks', 'Science City layout brochure', 4, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (6, 'LAYOUT', '/images/science-city-location-map.webp', 720, 680, 'Location map showing Science City near Jangalapalli, IIT Tirupati and IISER', 'Location map', 5, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
   (7, 'COVER', '/images/whitefield-layout.webp', 662, 763, 'White Fields layout plan, Kurakaluva village, Renigunta Mandal, with TUDA approval note', 'White Fields layout plan (TUDA)', 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
   (7, 'LAYOUT', '/images/whitefield-layout.webp', 662, 763, 'White Fields layout plan, Kurakaluva village, Renigunta Mandal, with TUDA approval note', 'White Fields layout plan (TUDA)', 2, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
-  (11, 'COVER', '/images/agraharam-master-plan.webp', 720, 771, 'Layout master plan with highlighted plots, Karakambadi group / Agraharam village, Renigunta Mandal', 'Layout master plan — highlighted plots', 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
-  (11, 'LAYOUT', '/images/agraharam-master-plan.webp', 720, 771, 'Layout master plan with highlighted plots, Karakambadi group / Agraharam village, Renigunta Mandal', 'Layout master plan — highlighted plots', 2, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
-  (11, 'LAYOUT', '/images/agraharam-tuda-layout.webp', 1830, 2520, 'TUDA approved layout plan, Sy. No. 362/3B, 3B2, 3B3, R. Agraharam village, Renigunta Mandal', 'Approved layout plan — TUDA L.P. No. 15/G1/2015', 3, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3));
+  (9, 'COVER', '/images/ventures/mithra-estates-thondamanadu/brochure-cover.webp', 899, 1049, 'Mithra Estates brochure: TUDA approved, 300+ villa plots, 1800 sq ft onwards, Thondamanadu, with entrance arch (artist''s impression)', 'Brochure cover — Thondamanadu', 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (9, 'LAYOUT', '/images/ventures/mithra-estates-thondamanadu/estate-2-layout.webp', 757, 1599, 'Estate 2 layout plan with 40 ft and 30 ft roads, park, utility area and TUDA approval seal (photographed sideways)', 'Estate 2 layout plan', 2, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (9, 'BROCHURE', '/images/ventures/mithra-estates-thondamanadu/highlights-location-map.webp', 899, 1075, 'Location highlights, project highlights and location map along the Tirupati – Srikalahasti 6-lane road (NH-71)', 'Highlights & location map', 3, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (10, 'COVER', '/images/ventures/sree-sathaya-sai-purram/brochure-cover.webp', 899, 899, 'Sree Sathaya Sai Purram, Renigunta North City brochure: open plots and individual houses, TUDA approved layout L.P. No. 15/G1/2015', 'Brochure cover', 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (10, 'LAYOUT', '/images/ventures/sree-sathaya-sai-purram/layout-master-plan.webp', 899, 1599, 'TUDA approved layout master plan, 15.2 acres, Agraharam village, Renigunta Mandal, with project features (photographed sideways)', 'Layout master plan & project features', 2, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (10, 'BROCHURE', '/images/ventures/sree-sathaya-sai-purram/location-map.webp', 899, 749, 'Location map and drive times to Amara Hospital, Renigunta Junction, Tirupati Airport, IIT Tirupati and Alipiri', 'Location map & drive times', 3, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (10, 'BROCHURE', '/images/ventures/sree-sathaya-sai-purram/price-offer.webp', 1600, 482, 'Launching offer ₹66,000 per ankanam and regular price ₹69,000 per ankanam (36 sq ft)', 'Launching offer & regular price', 4, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (12, 'COVER', '/images/ventures/cloud-city/brochure-cover.webp', 899, 1029, 'Cloud City brochure cover: residential layout and farmhouse layout, DTCP approved L.P. No. 9/2020/A, off Yerpedu – Venkatagiri – Mumbai National Highway', 'Brochure cover', 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (12, 'LAYOUT', '/images/ventures/cloud-city/layout-plan.webp', 899, 1599, 'Cloud City residential and farmhouse layout plan near Pallam Peta Junction, with project features and common amenities (photographed sideways)', 'Residential & farmhouse layout', 2, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (12, 'BROCHURE', '/images/ventures/cloud-city/location-map.webp', 899, 1599, 'Cloud City layout highlights and location map near Pallam Peta Junction, IIT Tirupati, IISER and Yerpedu', 'Highlights & location map', 3, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (13, 'COVER', '/images/ventures/aadya-nagar/brochure-cover.webp', 898, 1372, 'Aadya Nagar brochure: TUDA approved, beside Pallam Peta Junction near IIT & IISER institutes, with neighbourhood and layout highlights', 'Brochure — highlights', 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (13, 'LAYOUT', '/images/ventures/aadya-nagar/layout-location-map.webp', 899, 995, 'Aadya Nagar layout plan with 40 ft BT roads and park, and location map around Pallam Peta Junction and Yerpedu', 'Layout plan & location map', 2, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (14, 'COVER', '/images/agraharam-master-plan.webp', 720, 771, 'Layout master plan with highlighted plots, Karakambadi group / Agraharam village, Renigunta Mandal', 'Layout master plan — highlighted plots', 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (14, 'LAYOUT', '/images/agraharam-master-plan.webp', 720, 771, 'Layout master plan with highlighted plots, Karakambadi group / Agraharam village, Renigunta Mandal', 'Layout master plan — highlighted plots', 2, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (14, 'LAYOUT', '/images/agraharam-tuda-layout.webp', 1830, 2520, 'TUDA approved layout plan, Sy. No. 362/3B, 3B2, 3B3, R. Agraharam village, Renigunta Mandal', 'Approved layout plan — TUDA L.P. No. 15/G1/2015', 3, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3));
 
-INSERT INTO `plots` (`venture_id`, `plot_number`, `status`, `facing`, `dimensions`, `notes`, `sort_order`, `updated_by`, `created_at`, `updated_at`) VALUES
-  (2, '9', 'AVAILABLE', NULL, '30 ft frontage (see layout)', NULL, 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
-  (2, '10', 'AVAILABLE', NULL, '30 ft frontage (see layout)', NULL, 2, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
-  (2, '11', 'AVAILABLE', NULL, '30 ft frontage (see layout)', NULL, 3, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
-  (2, '12', 'AVAILABLE', NULL, '30 ft frontage (see layout)', NULL, 4, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
-  (2, '13', 'AVAILABLE', NULL, '30 ft frontage (see layout)', NULL, 5, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3));
+INSERT INTO `plots` (`venture_id`, `phase_id`, `plot_number`, `status`, `facing`, `dimensions`, `notes`, `sort_order`, `updated_by`, `created_at`, `updated_at`) VALUES
+  (2, 1, '9', 'AVAILABLE', NULL, '30 ft frontage (see layout)', NULL, 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (2, 1, '10', 'AVAILABLE', NULL, '30 ft frontage (see layout)', NULL, 2, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (2, 1, '11', 'AVAILABLE', NULL, '30 ft frontage (see layout)', NULL, 3, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (2, 1, '12', 'AVAILABLE', NULL, '30 ft frontage (see layout)', NULL, 4, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (2, 1, '13', 'AVAILABLE', NULL, '30 ft frontage (see layout)', NULL, 5, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3));
 
 INSERT INTO `venture_amenities` (`venture_id`, `amenity_id`) VALUES
   (2, 3),
@@ -383,27 +531,215 @@ INSERT INTO `venture_amenities` (`venture_id`, `amenity_id`) VALUES
   (2, 10),
   (3, 3),
   (3, 12),
+  (4, 1),
+  (4, 15),
   (5, 3),
   (5, 7),
   (5, 12),
   (6, 3),
   (6, 1),
+  (6, 6),
   (6, 8),
   (6, 12),
   (6, 9),
   (6, 10),
   (7, 3),
   (7, 12),
-  (11, 3),
-  (11, 12);
+  (9, 8),
+  (9, 3),
+  (9, 7),
+  (9, 12),
+  (9, 9),
+  (9, 5),
+  (9, 1),
+  (9, 13),
+  (9, 15),
+  (10, 3),
+  (10, 6),
+  (10, 10),
+  (10, 1),
+  (10, 7),
+  (10, 8),
+  (10, 9),
+  (10, 13),
+  (10, 15),
+  (11, 1),
+  (12, 8),
+  (12, 15),
+  (12, 3),
+  (12, 10),
+  (12, 9),
+  (12, 12),
+  (12, 1),
+  (12, 16),
+  (12, 14),
+  (12, 7),
+  (13, 13),
+  (13, 8),
+  (13, 15),
+  (13, 12),
+  (13, 1),
+  (13, 3),
+  (13, 11),
+  (13, 6),
+  (13, 10),
+  (13, 9),
+  (13, 7),
+  (14, 3),
+  (14, 12);
+
+INSERT INTO `venture_phases` (`id`, `venture_id`, `name`, `layout_image_url`, `layout_image_large`, `layout_image_width`, `layout_image_height`, `display_order`, `updated_by`, `created_at`, `updated_at`) VALUES
+  (1, 2, 'Layout plan', '/images/ecity-layout-available.webp', '/images/ecity-layout-available.webp', 1216, 804, 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (2, 3, 'Layout plan', '/images/r-mallavaram-layout.webp', '/images/r-mallavaram-layout.webp', 1200, 1600, 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (3, 5, 'Layout plan', '/images/divene-layout-marked.webp', '/images/divene-layout-marked.webp', 1200, 1600, 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (4, 6, 'Layout plan', '/images/ventures/science-city/layout-plan.webp', '/images/ventures/science-city/layout-plan.webp', 899, 1599, 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (5, 7, 'Layout plan', '/images/whitefield-layout.webp', '/images/whitefield-layout.webp', 662, 763, 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (6, 9, 'Layout plan', '/images/ventures/mithra-estates-thondamanadu/estate-2-layout.webp', '/images/ventures/mithra-estates-thondamanadu/estate-2-layout.webp', 757, 1599, 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (7, 10, 'Layout plan', '/images/ventures/sree-sathaya-sai-purram/layout-master-plan.webp', '/images/ventures/sree-sathaya-sai-purram/layout-master-plan.webp', 899, 1599, 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (8, 12, 'Layout plan', '/images/ventures/cloud-city/layout-plan.webp', '/images/ventures/cloud-city/layout-plan.webp', 899, 1599, 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (9, 13, 'Layout plan', '/images/ventures/aadya-nagar/layout-location-map.webp', '/images/ventures/aadya-nagar/layout-location-map.webp', 899, 995, 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  (10, 14, 'Layout plan', '/images/agraharam-master-plan.webp', '/images/agraharam-master-plan.webp', 720, 771, 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3));
+
+INSERT INTO `venture_stats` (`venture_id`, `label`, `value`, `display_order`, `updated_by`, `updated_at`) VALUES
+  (2, 'Acres', '4', 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (4, 'Plot size (cents)', '11', 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (4, 'Macadamia trees per plot', '40', 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (6, 'Acres', '20', 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (7, 'Acres', '17.75', 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (7, 'Parks', '2', 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (9, 'Plots', '300+', 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (9, 'Plot size (sft)', '1800+', 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (10, 'Acres', '15.2', 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (14, 'Acres', '15.2', 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (14, 'Parks', '1', 2, 'seed', CURRENT_TIMESTAMP(3));
+
+INSERT INTO `venture_why_cards` (`venture_id`, `title`, `text`, `icon`, `display_order`, `updated_by`, `updated_at`) VALUES
+  (1, 'Prime Connectivity', 'Well connected to highways, Tirupati and the region''s key landmarks, so daily travel stays easy.', 'route', 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (1, 'Green & Peaceful Living', 'Planned layouts with wide roads, parks and avenue plantation for a calm, healthy neighbourhood.', 'trees', 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (1, 'Excellent Investment Value', 'Land in a fast-growing corridor around Tirupati — a sound long-term investment for your family.', 'trending-up', 3, 'seed', CURRENT_TIMESTAMP(3)),
+  (2, 'Prime Connectivity', 'Well connected to highways, Tirupati and the region''s key landmarks, so daily travel stays easy.', 'route', 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (2, 'Green & Peaceful Living', 'Planned layouts with wide roads, parks and avenue plantation for a calm, healthy neighbourhood.', 'trees', 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (2, 'Excellent Investment Value', 'Land in a fast-growing corridor around Tirupati — a sound long-term investment for your family.', 'trending-up', 3, 'seed', CURRENT_TIMESTAMP(3)),
+  (3, 'Prime Connectivity', 'Well connected to highways, Tirupati and the region''s key landmarks, so daily travel stays easy.', 'route', 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (3, 'Green & Peaceful Living', 'Planned layouts with wide roads, parks and avenue plantation for a calm, healthy neighbourhood.', 'trees', 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (3, 'Excellent Investment Value', 'Land in a fast-growing corridor around Tirupati — a sound long-term investment for your family.', 'trending-up', 3, 'seed', CURRENT_TIMESTAMP(3)),
+  (4, 'Prime Connectivity', 'Well connected to highways, Tirupati and the region''s key landmarks, so daily travel stays easy.', 'route', 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (4, 'Green & Peaceful Living', 'Planned layouts with wide roads, parks and avenue plantation for a calm, healthy neighbourhood.', 'trees', 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (4, 'Excellent Investment Value', 'Land in a fast-growing corridor around Tirupati — a sound long-term investment for your family.', 'trending-up', 3, 'seed', CURRENT_TIMESTAMP(3)),
+  (5, 'Prime Connectivity', 'Well connected to highways, Tirupati and the region''s key landmarks, so daily travel stays easy.', 'route', 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (5, 'Green & Peaceful Living', 'Planned layouts with wide roads, parks and avenue plantation for a calm, healthy neighbourhood.', 'trees', 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (5, 'Excellent Investment Value', 'Land in a fast-growing corridor around Tirupati — a sound long-term investment for your family.', 'trending-up', 3, 'seed', CURRENT_TIMESTAMP(3)),
+  (6, 'Prime Connectivity', 'Well connected to highways, Tirupati and the region''s key landmarks, so daily travel stays easy.', 'route', 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (6, 'Green & Peaceful Living', 'Planned layouts with wide roads, parks and avenue plantation for a calm, healthy neighbourhood.', 'trees', 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (6, 'Excellent Investment Value', 'Land in a fast-growing corridor around Tirupati — a sound long-term investment for your family.', 'trending-up', 3, 'seed', CURRENT_TIMESTAMP(3)),
+  (7, 'Prime Connectivity', 'Well connected to highways, Tirupati and the region''s key landmarks, so daily travel stays easy.', 'route', 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (7, 'Green & Peaceful Living', 'Planned layouts with wide roads, parks and avenue plantation for a calm, healthy neighbourhood.', 'trees', 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (7, 'Excellent Investment Value', 'Land in a fast-growing corridor around Tirupati — a sound long-term investment for your family.', 'trending-up', 3, 'seed', CURRENT_TIMESTAMP(3)),
+  (8, 'Prime Connectivity', 'Well connected to highways, Tirupati and the region''s key landmarks, so daily travel stays easy.', 'route', 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (8, 'Green & Peaceful Living', 'Planned layouts with wide roads, parks and avenue plantation for a calm, healthy neighbourhood.', 'trees', 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (8, 'Excellent Investment Value', 'Land in a fast-growing corridor around Tirupati — a sound long-term investment for your family.', 'trending-up', 3, 'seed', CURRENT_TIMESTAMP(3)),
+  (9, 'Prime Connectivity', 'Well connected to highways, Tirupati and the region''s key landmarks, so daily travel stays easy.', 'route', 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (9, 'Green & Peaceful Living', 'Planned layouts with wide roads, parks and avenue plantation for a calm, healthy neighbourhood.', 'trees', 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (9, 'Excellent Investment Value', 'Land in a fast-growing corridor around Tirupati — a sound long-term investment for your family.', 'trending-up', 3, 'seed', CURRENT_TIMESTAMP(3)),
+  (10, 'Prime Connectivity', 'Well connected to highways, Tirupati and the region''s key landmarks, so daily travel stays easy.', 'route', 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (10, 'Green & Peaceful Living', 'Planned layouts with wide roads, parks and avenue plantation for a calm, healthy neighbourhood.', 'trees', 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (10, 'Excellent Investment Value', 'Land in a fast-growing corridor around Tirupati — a sound long-term investment for your family.', 'trending-up', 3, 'seed', CURRENT_TIMESTAMP(3)),
+  (11, 'Prime Connectivity', 'Well connected to highways, Tirupati and the region''s key landmarks, so daily travel stays easy.', 'route', 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (11, 'Green & Peaceful Living', 'Planned layouts with wide roads, parks and avenue plantation for a calm, healthy neighbourhood.', 'trees', 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (11, 'Excellent Investment Value', 'Land in a fast-growing corridor around Tirupati — a sound long-term investment for your family.', 'trending-up', 3, 'seed', CURRENT_TIMESTAMP(3)),
+  (12, 'Prime Connectivity', 'Well connected to highways, Tirupati and the region''s key landmarks, so daily travel stays easy.', 'route', 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (12, 'Green & Peaceful Living', 'Planned layouts with wide roads, parks and avenue plantation for a calm, healthy neighbourhood.', 'trees', 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (12, 'Excellent Investment Value', 'Land in a fast-growing corridor around Tirupati — a sound long-term investment for your family.', 'trending-up', 3, 'seed', CURRENT_TIMESTAMP(3)),
+  (13, 'Prime Connectivity', 'Well connected to highways, Tirupati and the region''s key landmarks, so daily travel stays easy.', 'route', 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (13, 'Green & Peaceful Living', 'Planned layouts with wide roads, parks and avenue plantation for a calm, healthy neighbourhood.', 'trees', 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (13, 'Excellent Investment Value', 'Land in a fast-growing corridor around Tirupati — a sound long-term investment for your family.', 'trending-up', 3, 'seed', CURRENT_TIMESTAMP(3)),
+  (14, 'Prime Connectivity', 'Well connected to highways, Tirupati and the region''s key landmarks, so daily travel stays easy.', 'route', 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (14, 'Green & Peaceful Living', 'Planned layouts with wide roads, parks and avenue plantation for a calm, healthy neighbourhood.', 'trees', 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (14, 'Excellent Investment Value', 'Land in a fast-growing corridor around Tirupati — a sound long-term investment for your family.', 'trending-up', 3, 'seed', CURRENT_TIMESTAMP(3));
+
+INSERT INTO `venture_nearby` (`venture_id`, `label`, `distance_text`, `display_order`, `updated_by`, `updated_at`) VALUES
+  (1, 'Near Renigunta', NULL, 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (1, 'Quick access to Tirupati', NULL, 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (2, 'Beside 6-lane NH-71 (Tirupati – Srikalahasti road)', NULL, 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (2, 'Adjacent to the International Airport (as per brochure)', NULL, 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (2, 'Beside Tirupati Electronic Hub (as per brochure)', NULL, 3, 'seed', CURRENT_TIMESTAMP(3)),
+  (2, 'Tirupati; 5 min from Renigunta Junction (as per brochure)', '15 min', 4, 'seed', CURRENT_TIMESTAMP(3)),
+  (2, 'Near IIT Tirupati, IISER, IIDT, Skill Development University and Culinary University', NULL, 5, 'seed', CURRENT_TIMESTAMP(3)),
+  (2, 'Visakha – Chennai Industrial Corridor', NULL, 6, 'seed', CURRENT_TIMESTAMP(3)),
+  (2, 'Srikalahasti Temple', NULL, 7, 'seed', CURRENT_TIMESTAMP(3)),
+  (2, 'TUDA-approved 4-acre layout (as per brochure)', NULL, 8, 'seed', CURRENT_TIMESTAMP(3)),
+  (3, 'Phase 1 & Phase 2 planning', NULL, 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (3, 'Every plot on a 40 ft road', NULL, 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (3, 'Park area', NULL, 3, 'seed', CURRENT_TIMESTAMP(3)),
+  (4, 'Near NTPCL, BHEL, Mannavaram and Nimmarallapalli', NULL, 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (4, '40 macadamia plants on every 11-cent farm plot', NULL, 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (4, '40-year agreement; crop income from the 4th year (as per brochure)', NULL, 3, 'seed', CURRENT_TIMESTAMP(3)),
+  (4, 'Plantation maintenance and security by G S Green Gold Agro Farms (as per brochure)', NULL, 4, 'seed', CURRENT_TIMESTAMP(3)),
+  (4, 'Limited plots available', NULL, 5, 'seed', CURRENT_TIMESTAMP(3)),
+  (5, 'Srikalahasti Temple', '6 km', 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (5, 'Approx. 1 km road to the six-lane highway near Urandur', NULL, 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (5, 'Opp. IIT Tirupati; adjacent to IISER Tirupati (as per brochure)', NULL, 3, 'seed', CURRENT_TIMESTAMP(3)),
+  (5, 'International Airport', '10 km', 4, 'seed', CURRENT_TIMESTAMP(3)),
+  (5, 'Adjacent to the Visakhapatnam – Chennai Industrial Corridor', NULL, 5, 'seed', CURRENT_TIMESTAMP(3)),
+  (6, 'Well-designed, TUDA-approved 20-acre layout (as per brochure)', NULL, 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (6, 'Existing 60 ft road, proposed as the 100 ft master plan road (Urandur – Srikalahasti)', NULL, 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (6, 'Opp. IIT Tirupati; adjacent to IISER Tirupati', NULL, 3, 'seed', CURRENT_TIMESTAMP(3)),
+  (6, 'Govt. Electronic Hub; Automobile SEZ', '5 km', 4, 'seed', CURRENT_TIMESTAMP(3)),
+  (6, 'Indian Culinary Institute; IIDT (International Institute of Digital Technology)', NULL, 5, 'seed', CURRENT_TIMESTAMP(3)),
+  (6, 'International Airport ; Rockman Industries Limited (2 km)', '10 km', 6, 'seed', CURRENT_TIMESTAMP(3)),
+  (6, 'Proposed Science & Environment University; proposed A.P. Tourism University; proposed ITIR', NULL, 7, 'seed', CURRENT_TIMESTAMP(3)),
+  (6, 'Connected to NH 565 & NH 71 (6-lane roads)', NULL, 8, 'seed', CURRENT_TIMESTAMP(3)),
+  (6, 'Adjacent to the Visakhapatnam – Chennai Industrial Corridor', NULL, 9, 'seed', CURRENT_TIMESTAMP(3)),
+  (6, 'AP Small Scale Industrial Hub; AP Skill Development Center', NULL, 10, 'seed', CURRENT_TIMESTAMP(3)),
+  (7, 'Near the airport', NULL, 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (7, 'Opposite the Culinary Institute', NULL, 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (7, 'Along the existing 100 ft road towards Naidupet', NULL, 3, 'seed', CURRENT_TIMESTAMP(3)),
+  (8, 'Opposite Amaraja Hospital', NULL, 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (9, 'Adjacent to Sri Ramanujacharya Group of Educational Institutes', NULL, 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (9, 'Tirupati International Airport', '15 min', 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (9, 'national highway (Tirupati – Srikalahasti 6-lane NH-71)', '5 min', 3, 'seed', CURRENT_TIMESTAMP(3)),
+  (9, 'Srikalahasti town; 25 min to Tirupati Smart City', '10 min', 4, 'seed', CURRENT_TIMESTAMP(3)),
+  (9, 'IIT Tirupati', '15 min', 5, 'seed', CURRENT_TIMESTAMP(3)),
+  (9, 'Electronics Manufacturing Cluster', '15 min', 6, 'seed', CURRENT_TIMESTAMP(3)),
+  (9, 'TTD Sri Prasanna Venkateswara Swamy Temple, Thondamanadu', '5 min', 7, 'seed', CURRENT_TIMESTAMP(3)),
+  (9, 'Gudimallam Parasurameswara Temple; 90 min to Sri City', '20 min', 8, 'seed', CURRENT_TIMESTAMP(3)),
+  (10, 'Amara Multispeciality Hospital', '2 mins', 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (10, 'Renigunta Railway Junction', '5 mins', 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (10, 'Tirupati International Airport', '7 mins', 3, 'seed', CURRENT_TIMESTAMP(3)),
+  (10, 'upcoming Tirupati Mega MICE project', '7 mins', 4, 'seed', CURRENT_TIMESTAMP(3)),
+  (10, 'upcoming Judiciary Complex and International Sports Complex', '10 mins', 5, 'seed', CURRENT_TIMESTAMP(3)),
+  (10, 'Alipiri, TTD, Tirupati', '15 mins', 6, 'seed', CURRENT_TIMESTAMP(3)),
+  (10, 'IIT Tirupati', '20 mins', 7, 'seed', CURRENT_TIMESTAMP(3)),
+  (10, 'Beside the Chennai – Hyderabad NH-716', NULL, 8, 'seed', CURRENT_TIMESTAMP(3)),
+  (11, 'Red sandalwood (Pterocarpus santalinus) plantation farmland', NULL, 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (11, 'Developer runs a red sandalwood products industry (as per brochure)', NULL, 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (11, 'ISO 9001:2015 certified developer (as per brochure)', NULL, 3, 'seed', CURRENT_TIMESTAMP(3)),
+  (12, 'Near the Yerpedu – Mumbai (via Venkatagiri) National Highway', NULL, 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (12, 'Near IIT, IISER and the proposed IT Hub & DRDO', NULL, 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (12, 'In the Yerpedu – Srikalahasti node of the Vizag – Chennai and Chennai – Bangalore coastal corridors', NULL, 3, 'seed', CURRENT_TIMESTAMP(3)),
+  (12, 'NBPPL in close proximity; near Hilltop SEZ (Footwear India Pvt. Ltd.)', NULL, 4, 'seed', CURRENT_TIMESTAMP(3)),
+  (12, 'About 20 min drive to Tirupati International Airport', NULL, 5, 'seed', CURRENT_TIMESTAMP(3)),
+  (13, 'prestigious DRDO', '2 min', 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (13, 'Next to the proposed IT Hub and proposed Tourism University', NULL, 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (13, 'central institutes IIT & IISER', '5 min', 3, 'seed', CURRENT_TIMESTAMP(3)),
+  (13, 'Hilltop SEZ (Footwear India Pvt. Ltd.)', '5 min', 4, 'seed', CURRENT_TIMESTAMP(3)),
+  (13, 'Tirupati International Airport', '15 min', 5, 'seed', CURRENT_TIMESTAMP(3)),
+  (13, 'Vizag – Chennai Coastal Corridor project in 24,000 acres', NULL, 6, 'seed', CURRENT_TIMESTAMP(3)),
+  (13, 'CMR ECO Pvt. Ltd', '2 min', 7, 'seed', CURRENT_TIMESTAMP(3)),
+  (14, 'Location plan shows the site near Renigunta Railway Junction', NULL, 1, 'seed', CURRENT_TIMESTAMP(3)),
+  (14, 'Existing road earmarked for widening to 60 ft', NULL, 2, 'seed', CURRENT_TIMESTAMP(3)),
+  (14, 'TUDA master plan 80 ft road and NH-716 alongside', NULL, 3, 'seed', CURRENT_TIMESTAMP(3));
 
 INSERT INTO `locations` (`name`, `slug`, `description`, `map_query`, `image_url`, `image_width`, `image_height`, `published`, `sort_order`, `updated_by`, `created_at`, `updated_at`) VALUES
   ('Renigunta', 'renigunta', 'Home to Tirupati International Airport and Renigunta Railway Junction, with NH-71 and NH-716 running through — one of the best-connected growth areas around Tirupati.', 'Renigunta, Tirupati, Andhra Pradesh', '/images/ecity-entrance.webp', 1600, 900, 1, 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
   ('R. Mallavaram', 'r-mallavaram', 'A developing residential pocket near Tirupati with planned layouts and wide internal roads.', 'R Mallavaram, Tirupati, Andhra Pradesh', NULL, NULL, NULL, 1, 2, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
   ('Srikalahasti', 'srikalahasti', 'The temple town of Srikalahasti, linked to Tirupati and the IIT corridor by the six-lane NH-71 and the Urandur – Srikalahasti master plan road.', 'Srikalahasti, Andhra Pradesh', NULL, NULL, NULL, 1, 3, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
   ('IIT Tirupati corridor', 'iit-tirupati-corridor', 'The education and industry corridor around IIT Tirupati, IISER and the Electronic Hub, along the Jangalapalli – Srikalahasti 100 ft road.', 'IIT Tirupati, Yerpedu, Andhra Pradesh', '/images/science-city-location-map.webp', 720, 680, 1, 4, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
-  ('Airport area', 'airport-area', 'Layouts close to Tirupati International Airport and the Indian Culinary Institute.', 'Tirupati International Airport, Renigunta, Andhra Pradesh', NULL, NULL, NULL, 1, 5, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
-  ('Tirupati', 'tirupati', 'The temple city at the heart of the region, with every venture within easy reach.', 'Tirupati, Andhra Pradesh', NULL, NULL, NULL, 1, 6, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3));
+  ('Thondamanadu', 'thondamanadu', 'A fast-growing zone near Srikalahasti, home to the TTD Sri Prasanna Venkateswara Swamy Temple, a few minutes from the Tirupati – Srikalahasti six-lane NH-71.', 'Thondamanadu, Andhra Pradesh', '/images/ventures/mithra-estates-thondamanadu/brochure-cover.webp', 899, 1049, 1, 5, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  ('Pallam Peta, Yerpedu', 'pallam-peta-yerpedu', 'Around Pallam Peta Junction on the Yerpedu – Venkatagiri – Mumbai highway, close to IIT Tirupati, IISER, the proposed IT Hub & DRDO and the Vizag – Chennai coastal corridor.', 'Pallam Peta Junction, Yerpedu, Andhra Pradesh', NULL, NULL, NULL, 1, 6, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  ('Mannavaram', 'mannavaram', 'Farmland near the NTPC–BHEL project at Mannavaram and Nimmarallapalli, north of Tirupati.', 'Mannavaram, Andhra Pradesh', NULL, NULL, NULL, 1, 7, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  ('Airport area', 'airport-area', 'Layouts close to Tirupati International Airport and the Indian Culinary Institute.', 'Tirupati International Airport, Renigunta, Andhra Pradesh', NULL, NULL, NULL, 1, 8, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
+  ('Tirupati', 'tirupati', 'The temple city at the heart of the region, with every venture within easy reach.', 'Tirupati, Andhra Pradesh', NULL, NULL, NULL, 1, 9, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3));
 
 INSERT INTO `gallery_items` (`type`, `title`, `alt`, `url`, `width`, `height`, `published`, `sort_order`, `updated_by`, `created_at`, `updated_at`) VALUES
   ('DOCUMENT', 'Hitech City — brochure & amenities', 'Hitech City brochure cover with entrance arch and amenities list', '/images/hitech-city-flyer.webp', 1818, 2572, 1, 1, 'seed', CURRENT_TIMESTAMP(3), CURRENT_TIMESTAMP(3)),
