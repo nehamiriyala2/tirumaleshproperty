@@ -32,34 +32,6 @@ async function plotSummaries(): Promise<Map<number, PlotSummary>> {
   return map;
 }
 
-/* ---------------------------------------------------------------- dashboard */
-
-export async function getDashboard() {
-  const [published, drafts, plotRows, newEnquiries, totalEnquiries, latest] = await Promise.all([
-    prisma.venture.count({ where: { status: "PUBLISHED" } }),
-    prisma.venture.count({ where: { status: "DRAFT" } }),
-    prisma.plot.groupBy({ by: ["status"], _count: { _all: true } }),
-    prisma.enquiry.count({ where: { status: "NEW" } }),
-    prisma.enquiry.count(),
-    prisma.enquiry.findMany({ orderBy: { createdAt: "desc" }, take: 5 }),
-  ]);
-  const plots = emptySummary();
-  for (const r of plotRows) {
-    plots[r.status] = r._count._all;
-    plots.total += r._count._all;
-  }
-  return {
-    ventures: { published, drafts, total: published + drafts },
-    plots,
-    enquiries: { new: newEnquiries, total: totalEnquiries },
-    latest: latest.map(toEnquiryRow),
-  };
-}
-
-export async function countNewEnquiries() {
-  return prisma.enquiry.count({ where: { status: "NEW" } });
-}
-
 /* ---------------------------------------------------------------- ventures */
 
 export type VentureListRow = {

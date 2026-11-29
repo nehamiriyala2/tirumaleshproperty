@@ -164,11 +164,11 @@ export function EmptyState({
 export const PLOT_LABEL: Record<PlotStatusKey, string> = { AVAILABLE: "Available", BOOKED: "Booked", SOLD: "Sold", HOLD: "Hold" };
 
 /** Soft-tint chip classes per plot status (tokens follow the Site Settings colours). */
-export const PLOT_TONE: Record<PlotStatusKey, { chip: string; dot: string; tile: string; bar: string }> = {
-  AVAILABLE: { chip: "bg-plot-available-soft text-plot-available-ink ring-plot-available/25", dot: "bg-plot-available", tile: "bg-plot-available-soft text-plot-available-ink", bar: "bg-plot-available" },
-  BOOKED: { chip: "bg-plot-booked-soft text-plot-booked-ink ring-plot-booked/25", dot: "bg-plot-booked", tile: "bg-plot-booked-soft text-plot-booked-ink", bar: "bg-plot-booked" },
-  SOLD: { chip: "bg-plot-sold-soft text-plot-sold-ink ring-plot-sold/25", dot: "bg-plot-sold", tile: "bg-plot-sold-soft text-plot-sold-ink", bar: "bg-plot-sold" },
-  HOLD: { chip: "bg-plot-hold-soft text-plot-hold-ink ring-plot-hold/25", dot: "bg-plot-hold", tile: "bg-plot-hold-soft text-plot-hold-ink", bar: "bg-plot-hold" },
+export const PLOT_TONE: Record<PlotStatusKey, { chip: string; dot: string; tile: string; bar: string; stroke: string }> = {
+  AVAILABLE: { chip: "bg-plot-available-soft text-plot-available-ink ring-plot-available/25", dot: "bg-plot-available", tile: "bg-plot-available-soft text-plot-available-ink", bar: "bg-plot-available", stroke: "stroke-plot-available" },
+  BOOKED: { chip: "bg-plot-booked-soft text-plot-booked-ink ring-plot-booked/25", dot: "bg-plot-booked", tile: "bg-plot-booked-soft text-plot-booked-ink", bar: "bg-plot-booked", stroke: "stroke-plot-booked" },
+  SOLD: { chip: "bg-plot-sold-soft text-plot-sold-ink ring-plot-sold/25", dot: "bg-plot-sold", tile: "bg-plot-sold-soft text-plot-sold-ink", bar: "bg-plot-sold", stroke: "stroke-plot-sold" },
+  HOLD: { chip: "bg-plot-hold-soft text-plot-hold-ink ring-plot-hold/25", dot: "bg-plot-hold", tile: "bg-plot-hold-soft text-plot-hold-ink", bar: "bg-plot-hold", stroke: "stroke-plot-hold" },
 };
 
 export const ENQUIRY_LABEL: Record<EnquiryStatusKey, string> = { NEW: "New", CONTACTED: "Contacted", CLOSED: "Closed" };
