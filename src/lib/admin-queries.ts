@@ -1,6 +1,7 @@
 import "server-only";
 import type { EnquiryStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { DEFAULT_STATUS_COLORS } from "@/lib/format";
 import type {
   DocumentTypeKey,
   EnquiryStatusKey,
@@ -129,6 +130,8 @@ export type VentureFormValues = {
   developerName: string;
   marketedBy: string;
   mapLink: string;
+  mapEmbedUrl: string;
+  locationText: string;
   latitude: string;
   longitude: string;
   highlights: string[];
@@ -163,8 +166,23 @@ export type AdminPlot = {
   status: PlotStatusKey;
   isCorner: boolean;
   notes: string | null;
+  phaseId: number | null;
   updatedAt: string;
   updatedBy: string | null;
+};
+
+export type AdminHotspot = {
+  plotNumber: string;
+  shape: "RECT" | "POLYGON";
+  coords: { x: number; y: number; w: number; h: number } | { points: [number, number][] };
+};
+
+export type AdminPhase = {
+  id: number;
+  name: string;
+  image: { src: string; display: string; width: number; height: number } | null;
+  hotspots: AdminHotspot[];
+  plotCount: number;
 };
 
 export type AdminDocument = { id: number; title: string; type: DocumentTypeKey; url: string; bytes: number | null };
@@ -180,6 +198,11 @@ export type AdminVenture = {
   images: AdminImage[];
   plots: AdminPlot[];
   documents: AdminDocument[];
+  stats: { label: string; value: string }[];
+  whyCards: { title: string; text: string; icon: string }[];
+  nearby: { label: string; distanceText: string }[];
+  brochure: { url: string; mime: string | null; preview: string | null; isPdf: boolean } | null;
+  phases: AdminPhase[];
 };
 
 const s = (v: string | null | undefined) => v ?? "";
@@ -202,6 +225,8 @@ export const emptyVentureValues = (): VentureFormValues => ({
   developerName: "",
   marketedBy: "",
   mapLink: "",
+  mapEmbedUrl: "",
+  locationText: "",
   latitude: "",
   longitude: "",
   highlights: [],
@@ -220,6 +245,16 @@ export async function getVentureForAdmin(id: number): Promise<AdminVenture | nul
       images: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }] },
       plots: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }] },
       documents: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }] },
+      stats: { orderBy: [{ displayOrder: "asc" }, { id: "asc" }] },
+      whyCards: { orderBy: [{ displayOrder: "asc" }, { id: "asc" }] },
+      nearby: { orderBy: [{ displayOrder: "asc" }, { id: "asc" }] },
+      phases: {
+        orderBy: [{ displayOrder: "asc" }, { id: "asc" }],
+        include: {
+          hotspots: { orderBy: { id: "asc" }, include: { plot: { select: { plotNumber: true } } } },
+          _count: { select: { plots: true } },
+        },
+      },
     },
   });
   if (!v) return null;
@@ -250,6 +285,8 @@ export async function getVentureForAdmin(id: number): Promise<AdminVenture | nul
       developerName: s(v.developerName),
       marketedBy: s(v.marketedBy),
       mapLink: s(v.mapLink),
+      mapEmbedUrl: s(v.mapEmbedUrl),
+      locationText: s(v.locationText),
       latitude: n(v.latitude),
       longitude: n(v.longitude),
       highlights: Array.isArray(v.highlights) ? (v.highlights as unknown[]).filter((h): h is string => typeof h === "string") : [],
@@ -282,10 +319,40 @@ export async function getVentureForAdmin(id: number): Promise<AdminVenture | nul
       status: p.status,
       isCorner: p.isCorner,
       notes: p.notes,
+      phaseId: p.phaseId,
       updatedAt: p.updatedAt.toISOString(),
       updatedBy: p.updatedBy,
     })),
     documents: v.documents.map((d) => ({ id: d.id, title: d.title, type: d.type, url: d.url, bytes: d.bytes })),
+    stats: v.stats.map((x) => ({ label: x.label, value: x.value })),
+    whyCards: v.whyCards.map((x) => ({ title: x.title, text: s(x.text), icon: x.icon })),
+    nearby: v.nearby.map((x) => ({ label: x.label, distanceText: s(x.distanceText) })),
+    brochure: v.brochureUrl
+      ? {
+          url: v.brochureUrl,
+          mime: v.brochureMime,
+          preview: v.brochurePreviewUrl,
+          isPdf: v.brochureMime === "application/pdf" || /\.pdf($|\?)/i.test(v.brochureUrl),
+        }
+      : null,
+    phases: v.phases.map((ph) => ({
+      id: ph.id,
+      name: ph.name,
+      image: ph.layoutImageUrl
+        ? {
+            src: ph.layoutImageUrl,
+            display: ph.layoutImageLarge ?? ph.layoutImageUrl,
+            width: ph.layoutImageWidth ?? 1600,
+            height: ph.layoutImageHeight ?? 1200,
+          }
+        : null,
+      hotspots: ph.hotspots.map((h) => ({
+        plotNumber: h.plot.plotNumber,
+        shape: h.shapeType,
+        coords: h.coords as AdminHotspot["coords"],
+      })),
+      plotCount: ph._count.plots,
+    })),
   };
 }
 
@@ -320,6 +387,8 @@ export type EnquiryRow = {
   plotInterested: string | null;
   message: string | null;
   kind: string;
+  source: string;
+  visitDate: string | null;
   status: EnquiryStatusKey;
   notes: string | null;
   sourcePath: string | null;
@@ -337,6 +406,8 @@ function toEnquiryRow(e: Prisma.EnquiryGetPayload<object>): EnquiryRow {
     plotInterested: e.plotInterested,
     message: e.message,
     kind: e.kind,
+    source: e.source,
+    visitDate: e.visitDate ? e.visitDate.toISOString().slice(0, 10) : null,
     status: e.status,
     notes: e.notes,
     sourcePath: e.sourcePath,
@@ -347,9 +418,12 @@ function toEnquiryRow(e: Prisma.EnquiryGetPayload<object>): EnquiryRow {
 
 export const ENQUIRIES_PER_PAGE = 25;
 
-export async function listEnquiries(opts: { status?: string; q?: string; page?: number }) {
+export const ENQUIRY_SOURCES = ["enquiry", "brochure", "callback"] as const;
+
+export async function listEnquiries(opts: { status?: string; source?: string; q?: string; page?: number }) {
   const where: Prisma.EnquiryWhereInput = {};
   if (opts.status && ["NEW", "CONTACTED", "CLOSED"].includes(opts.status)) where.status = opts.status as EnquiryStatus;
+  if (opts.source && (ENQUIRY_SOURCES as readonly string[]).includes(opts.source)) where.source = opts.source;
   const q = opts.q?.trim();
   if (q) {
     where.OR = [
@@ -460,6 +534,10 @@ export async function getSettingsForAdmin() {
       statTuda: st?.statTuda == null ? "" : String(st.statTuda),
       statHappyBuyers: st?.statHappyBuyers == null ? "" : String(st.statHappyBuyers),
       aboutText: s(st?.aboutText),
+      colorAvailable: st?.colorAvailable ?? DEFAULT_STATUS_COLORS.AVAILABLE,
+      colorBooked: st?.colorBooked ?? DEFAULT_STATUS_COLORS.BOOKED,
+      colorSold: st?.colorSold ?? DEFAULT_STATUS_COLORS.SOLD,
+      colorHold: st?.colorHold ?? DEFAULT_STATUS_COLORS.HOLD,
     },
     heroImageUrl: st?.heroImageUrl ?? null,
     logoUrl: st?.logoUrl ?? null,
@@ -468,3 +546,17 @@ export async function getSettingsForAdmin() {
   };
 }
 export type SettingsValues = Awaited<ReturnType<typeof getSettingsForAdmin>>["values"];
+
+/** Configured plot status colours (for the admin colour tokens). */
+export async function getStatusColors() {
+  const st = await prisma.siteSetting.findUnique({
+    where: { id: 1 },
+    select: { colorAvailable: true, colorBooked: true, colorSold: true, colorHold: true },
+  });
+  return {
+    AVAILABLE: st?.colorAvailable ?? DEFAULT_STATUS_COLORS.AVAILABLE,
+    BOOKED: st?.colorBooked ?? DEFAULT_STATUS_COLORS.BOOKED,
+    SOLD: st?.colorSold ?? DEFAULT_STATUS_COLORS.SOLD,
+    HOLD: st?.colorHold ?? DEFAULT_STATUS_COLORS.HOLD,
+  };
+}

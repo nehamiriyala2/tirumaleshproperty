@@ -11,7 +11,17 @@ import { fieldErrors, settingsSchema } from "@/lib/validation";
 import type { SettingsValues } from "@/lib/admin-queries";
 import { UploadButton } from "./Dropzone";
 import { useUnsavedWarning } from "./dirty";
-import { Card, Field, btn, cx, inputCls } from "./ui";
+import { Card, Field, PLOT_LABEL, btn, cx, inputCls } from "./ui";
+import { DEFAULT_STATUS_COLORS, type PlotStatusKey } from "@/lib/format";
+import { readableText } from "@/lib/status-colors";
+
+const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+const COLOR_FIELDS: { key: "colorAvailable" | "colorBooked" | "colorSold" | "colorHold"; status: PlotStatusKey }[] = [
+  { key: "colorAvailable", status: "AVAILABLE" },
+  { key: "colorBooked", status: "BOOKED" },
+  { key: "colorSold", status: "SOLD" },
+  { key: "colorHold", status: "HOLD" },
+];
 
 export default function SettingsForm({ initial, heroImageUrl, logoUrl }: { initial: SettingsValues; heroImageUrl: string | null; logoUrl: string | null }) {
   const router = useRouter();
@@ -135,6 +145,53 @@ export default function SettingsForm({ initial, heroImageUrl, logoUrl }: { initi
             <input {...inp("statHappyBuyers", { inputMode: "numeric" })} />
           </Field>
         </div>
+      </Section>
+
+      <Section
+        title="Plot status colours"
+        description="Used for the status chips, the legend and the layout map hotspots, on the site and here. Text colour is picked automatically for contrast."
+      >
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {COLOR_FIELDS.map(({ key, status }) => {
+            const val = v[key];
+            const valid = HEX.test(val);
+            return (
+              <Field key={key} label={PLOT_LABEL[status]} htmlFor={`s-${key}`} error={errors[key]}>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    aria-label={`${PLOT_LABEL[status]} colour picker`}
+                    className="h-9 w-11 shrink-0 cursor-pointer rounded border border-slate-300 bg-white p-0.5"
+                    value={valid && val.length === 7 ? val : DEFAULT_STATUS_COLORS[status]}
+                    onChange={(e) => setV((s) => ({ ...s, [key]: e.target.value.toUpperCase() }))}
+                  />
+                  <input {...inp(key, { maxLength: 7, placeholder: DEFAULT_STATUS_COLORS[status] })} />
+                </div>
+                <span
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-black/10"
+                  style={{ background: valid ? val : DEFAULT_STATUS_COLORS[status], color: readableText(valid ? val : DEFAULT_STATUS_COLORS[status]) }}
+                >
+                  Plot 12 · {PLOT_LABEL[status]}
+                </span>
+              </Field>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          className={`${btn.ghost} mt-3`}
+          onClick={() =>
+            setV((s) => ({
+              ...s,
+              colorAvailable: DEFAULT_STATUS_COLORS.AVAILABLE,
+              colorBooked: DEFAULT_STATUS_COLORS.BOOKED,
+              colorSold: DEFAULT_STATUS_COLORS.SOLD,
+              colorHold: DEFAULT_STATUS_COLORS.HOLD,
+            }))
+          }
+        >
+          Reset to defaults
+        </button>
       </Section>
 
       <Section title="About text" description="Shown on the home page and About Us page. Leave a blank line between paragraphs.">

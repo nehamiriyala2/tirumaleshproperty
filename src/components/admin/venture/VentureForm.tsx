@@ -19,15 +19,23 @@ const SALE_LABEL: Record<(typeof SALE_STATUSES)[number], string> = {
   SOLD_OUT: "Sold out",
 };
 
+export type VentureFormSection = "basics" | "descriptions" | "price" | "approval" | "highlights" | "location" | "amenities" | "seo";
+
 type Props = {
   mode: "create" | "edit";
   ventureId?: number;
   initial: VentureFormValues;
   amenities: { id: number; key: string; name: string }[];
   locations: string[];
+  /**
+   * Which sections to show (default: all). The form always loads and saves the full set of venture
+   * values, so a tab that shows only some sections never wipes the others.
+   */
+  sections?: VentureFormSection[];
 };
 
-export default function VentureForm({ mode, ventureId, initial, amenities, locations }: Props) {
+export default function VentureForm({ mode, ventureId, initial, amenities, locations, sections }: Props) {
+  const show = (k: VentureFormSection) => !sections || sections.includes(k);
   const router = useRouter();
   const [v, setV] = useState<VentureFormValues>(initial);
   const [saved, setSaved] = useState(() => JSON.stringify(initial));
@@ -64,7 +72,10 @@ export default function VentureForm({ mode, ventureId, initial, amenities, locat
     if (!parsed.success) {
       const fe = fieldErrors(parsed.error);
       setErrors(fe);
-      toast.error("Please fix the highlighted fields.");
+      const shownIds = Object.keys(fe).filter((k) => document.getElementById(`v-${k.split(".")[0]}`));
+      toast.error(
+        shownIds.length ? "Please fix the highlighted fields." : `Please fix: ${Object.entries(fe).map(([k, m]) => `${k} — ${m}`).join("; ")}`,
+      );
       document.getElementById(`v-${Object.keys(fe)[0]?.split(".")[0]}`)?.focus();
       return;
     }
@@ -78,15 +89,17 @@ export default function VentureForm({ mode, ventureId, initial, amenities, locat
       toast.success(r.message ?? "Saved");
       setSaved(JSON.stringify(v));
       setErrors({});
-      if (mode === "create" && r.data && "id" in r.data) router.push(`/admin/ventures/${r.data.id}?tab=images`);
+      if (mode === "create" && r.data && "id" in r.data) router.push(`/admin/ventures/${r.data.id}?tab=gallery`);
       else router.refresh();
     });
   }
 
   const coords = coordsFromMapLink(v.mapLink);
+  const previewSrc = embedPreview(v);
 
   return (
     <form onSubmit={submit} noValidate className="space-y-6 pb-24">
+      {show("basics") && (
       <Section title="Basics">
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Venture name *" htmlFor="v-name" error={errors.name}>
@@ -114,9 +127,6 @@ export default function VentureForm({ mode, ventureId, initial, amenities, locat
               ))}
             </datalist>
           </Field>
-          <Field label="Address" htmlFor="v-address" error={errors.address}>
-            <input {...text("address")} />
-          </Field>
           <Field label="Sale status (shown on the site)" htmlFor="v-saleStatus">
             <select id="v-saleStatus" className={inputCls} value={v.saleStatus} onChange={(e) => set("saleStatus", e.target.value as VentureFormValues["saleStatus"])}>
               {SALE_STATUSES.map((s) => (
@@ -134,7 +144,9 @@ export default function VentureForm({ mode, ventureId, initial, amenities, locat
           </Field>
         </div>
       </Section>
+      )}
 
+      {show("descriptions") && (
       <Section title="Descriptions">
         <div className="grid gap-4">
           <Field label="Short description" htmlFor="v-shortDescription" error={errors.shortDescription} hint="One or two sentences for venture cards." counter={{ value: v.shortDescription.length, max: 300 }}>
@@ -145,7 +157,9 @@ export default function VentureForm({ mode, ventureId, initial, amenities, locat
           </Field>
         </div>
       </Section>
+      )}
 
+      {show("price") && (
       <Section title="Price & plots">
         <div className="grid gap-4 md:grid-cols-3">
           <Field label="Price text (shown on the site)" htmlFor="v-priceText" error={errors.priceText} className="md:col-span-3" hint='Shown exactly as typed, e.g. "₹65,000 per ankanam". Leave empty to show "Price on request".'>
@@ -172,7 +186,9 @@ export default function VentureForm({ mode, ventureId, initial, amenities, locat
           </Field>
         </div>
       </Section>
+      )}
 
+      {show("approval") && (
       <Section title="Approval & attribution">
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Approval type" htmlFor="v-approvalType" error={errors.approvalType} hint='e.g. "TUDA" — shows the TUDA badge when it contains TUDA.'>
@@ -194,9 +210,33 @@ export default function VentureForm({ mode, ventureId, initial, amenities, locat
           </Field>
         </div>
       </Section>
+      )}
 
-      <Section title="Map">
+      {show("location") && (
+      <Section title="Location & map">
         <div className="grid gap-4 md:grid-cols-3">
+          <Field label="Address" htmlFor="v-address" error={errors.address} className="md:col-span-3">
+            <input {...text("address")} />
+          </Field>
+          <Field
+            label="Why this neighbourhood (short text)"
+            htmlFor="v-locationText"
+            error={errors.locationText}
+            className="md:col-span-3"
+            counter={{ value: v.locationText.length, max: 600 }}
+            hint="Shown beside the map in the Location section."
+          >
+            <textarea {...text("locationText")} rows={3} />
+          </Field>
+          <Field
+            label="Google Maps embed"
+            htmlFor="v-mapEmbedUrl"
+            error={errors.mapEmbedUrl}
+            className="md:col-span-3"
+            hint="Google Maps → Share → Embed a map → Copy HTML, then paste it here (the whole <iframe> code or just its link). Leave empty to use latitude/longitude."
+          >
+            <textarea {...text("mapEmbedUrl", { placeholder: '<iframe src="https://www.google.com/maps/embed?pb=…"></iframe>' })} rows={2} />
+          </Field>
           <Field
             label="Google Maps link"
             htmlFor="v-mapLink"
@@ -212,10 +252,29 @@ export default function VentureForm({ mode, ventureId, initial, amenities, locat
           <Field label="Longitude" htmlFor="v-longitude" error={errors.longitude}>
             <input {...text("longitude", { inputMode: "decimal", placeholder: "79.5120" })} />
           </Field>
+          <div className="md:col-span-3">
+            <p className="mb-1 text-sm font-semibold text-slate-800">Map preview</p>
+            {previewSrc ? (
+              <iframe
+                key={previewSrc}
+                src={previewSrc}
+                title="Map preview"
+                className="h-64 w-full rounded-lg border border-slate-200"
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+              />
+            ) : (
+              <p className="rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">
+                Paste an embed link or enter latitude and longitude to preview the map.
+              </p>
+            )}
+          </div>
         </div>
       </Section>
+      )}
 
-      <Section title="Highlights / Near by" description="One point per row, e.g. “Opp. IIT Tirupati” or “10 km from the airport”.">
+      {show("highlights") && (
+      <Section title="Highlights (short bullets)" description="Optional short points. The Near-by list with distances is edited in the Location tab.">
         <ul className="space-y-2">
           {v.highlights.map((h, i) => (
             <li key={i} className="flex items-start gap-2">
@@ -246,8 +305,10 @@ export default function VentureForm({ mode, ventureId, initial, amenities, locat
           <Plus className="size-4" aria-hidden /> Add highlight
         </button>
       </Section>
+      )}
 
-      <Section title="Amenities" description={`${v.amenityIds.length} selected`}>
+      {show("amenities") && (
+      <Section title="Amenities" description={`${v.amenityIds.length} selected — shown as an icon grid on the venture page.`}>
         <fieldset>
           <legend className="sr-only">Amenities</legend>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -275,7 +336,9 @@ export default function VentureForm({ mode, ventureId, initial, amenities, locat
           </div>
         </fieldset>
       </Section>
+      )}
 
+      {show("seo") && (
       <Section title="SEO" description="Optional. Used for Google results and link previews; defaults to the venture name and short description.">
         <div className="grid gap-4">
           <Field label="SEO title" htmlFor="v-seoTitle" error={errors.seoTitle} counter={{ value: v.seoTitle.length, max: 60 }} hint="Around 50–60 characters works best.">
@@ -286,6 +349,7 @@ export default function VentureForm({ mode, ventureId, initial, amenities, locat
           </Field>
         </div>
       </Section>
+      )}
 
       {/* Sticky save bar */}
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur lg:left-60">
@@ -318,6 +382,21 @@ function Section({ title, description, children }: { title: string; description?
       <div className="mt-4">{children}</div>
     </Card>
   );
+}
+
+/** Map preview: the pasted embed (src extracted from <iframe> code) or a lat/lng map. */
+function embedPreview(v: VentureFormValues): string | null {
+  const raw = v.mapEmbedUrl.trim();
+  if (raw) {
+    const src = (raw.match(/src=["']([^"']+)["']/i)?.[1] ?? raw).replace(/&amp;/g, "&");
+    return /^https:\/\/(www\.)?google\.[a-z.]+\/maps\/embed\?/i.test(src) ? src : null;
+  }
+  const lat = Number(v.latitude);
+  const lng = Number(v.longitude);
+  if (v.latitude && v.longitude && Number.isFinite(lat) && Number.isFinite(lng)) {
+    return `https://maps.google.com/maps?q=${lat},${lng}&z=15&output=embed`;
+  }
+  return null;
 }
 
 function move<T>(arr: T[], from: number, to: number): T[] {

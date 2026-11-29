@@ -18,18 +18,51 @@ const STATUS_CLS: Record<EnquiryStatusKey, string> = {
   CLOSED: "bg-slate-100 text-slate-700 ring-slate-400/30",
 };
 
+const SOURCE_LABEL: Record<string, string> = { enquiry: "Enquiry", brochure: "Brochure", callback: "Callback" };
+const SOURCE_CLS: Record<string, string> = {
+  enquiry: "bg-navy-50 text-navy-800",
+  brochure: "bg-violet-50 text-violet-800",
+  callback: "bg-emerald-50 text-emerald-800",
+};
+const SOURCES = ["enquiry", "brochure", "callback"] as const;
+
+function SourceBadge({ source }: { source: string }) {
+  return (
+    <span className={cx("rounded px-1.5 py-0.5 text-[10px] font-bold uppercase", SOURCE_CLS[source] ?? "bg-slate-100 text-slate-700")}>
+      {SOURCE_LABEL[source] ?? source}
+    </span>
+  );
+}
+
+const formatDate = (d: string | null) =>
+  d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
+
 type Data = { total: number; page: number; pages: number; rows: EnquiryRow[]; byStatus: Record<EnquiryStatusKey, number> };
 
-export default function EnquiriesTable({ data, status, q, openId }: { data: Data; status: string; q: string; openId: number | null }) {
+export default function EnquiriesTable({
+  data,
+  status,
+  source = "",
+  q,
+  openId,
+}: {
+  data: Data;
+  status: string;
+  source?: string;
+  q: string;
+  openId: number | null;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState<EnquiryRow | null>(() => data.rows.find((r) => r.id === openId) ?? null);
   const all = data.byStatus.NEW + data.byStatus.CONTACTED + data.byStatus.CLOSED;
 
-  const href = (p: { status?: string; q?: string; page?: number }) => {
+  const href = (p: { status?: string; source?: string; q?: string; page?: number }) => {
     const sp = new URLSearchParams();
     const st = p.status ?? status;
+    const so = p.source ?? source;
     const qq = p.q ?? q;
     if (st) sp.set("status", st);
+    if (so) sp.set("source", so);
     if (qq) sp.set("q", qq);
     if (p.page && p.page > 1) sp.set("page", String(p.page));
     const s = sp.toString();
@@ -55,6 +88,19 @@ export default function EnquiriesTable({ data, status, q, openId }: { data: Data
           ))}
         </nav>
         <div className="flex flex-wrap gap-2">
+          <select
+            aria-label="Filter by source"
+            className={`${inputCls} w-40`}
+            value={source}
+            onChange={(e) => router.push(href({ source: e.target.value, page: 1 }))}
+          >
+            <option value="">All sources</option>
+            {SOURCES.map((s) => (
+              <option key={s} value={s}>
+                {SOURCE_LABEL[s]}
+              </option>
+            ))}
+          </select>
           <form
             role="search"
             className="relative"
@@ -74,8 +120,8 @@ export default function EnquiriesTable({ data, status, q, openId }: { data: Data
       </div>
 
       {data.rows.length === 0 ? (
-        <EmptyState title={q || status ? "No enquiries match these filters." : "No enquiries yet"}>
-          {!q && !status && "When visitors submit the enquiry form, they appear here."}
+        <EmptyState title={q || status || source ? "No enquiries match these filters." : "No enquiries yet"}>
+          {!q && !status && !source && "When visitors submit the enquiry form, they appear here."}
         </EmptyState>
       ) : (
         <Card className="overflow-x-auto">
@@ -86,6 +132,7 @@ export default function EnquiriesTable({ data, status, q, openId }: { data: Data
                 <th className="px-3 py-2.5">Name</th>
                 <th className="px-3 py-2.5">Phone</th>
                 <th className="px-3 py-2.5">Venture / plot</th>
+                <th className="px-3 py-2.5">Visit date</th>
                 <th className="px-3 py-2.5">Message</th>
                 <th className="px-3 py-2.5">Status</th>
               </tr>
@@ -98,7 +145,9 @@ export default function EnquiriesTable({ data, status, q, openId }: { data: Data
                     <button type="button" className="text-left font-semibold text-slate-900 hover:underline" onClick={(ev) => { ev.stopPropagation(); setOpen(e); }}>
                       {e.name}
                     </button>
-                    {e.kind === "callback" && <span className="ml-1.5 rounded bg-navy-50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-navy-800">Callback</span>}
+                    <span className="ml-1.5">
+                      <SourceBadge source={e.kind === "callback" ? "callback" : e.source} />
+                    </span>
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5">
                     <a href={telHref(e.phone) ?? "#"} className="text-navy-700 hover:underline" onClick={(ev) => ev.stopPropagation()}>
@@ -109,6 +158,7 @@ export default function EnquiriesTable({ data, status, q, openId }: { data: Data
                     {e.ventureName ?? <span className="text-slate-400">—</span>}
                     {e.plotInterested && <span className="block text-xs text-slate-500">Plot {e.plotInterested}</span>}
                   </td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-slate-700">{formatDate(e.visitDate) || <span className="text-slate-400">—</span>}</td>
                   <td className="max-w-xs truncate px-3 py-2.5 text-slate-600" title={e.message ?? ""}>
                     {e.message}
                   </td>
@@ -172,7 +222,10 @@ function EnquiryDialog({ e, onClose, onChanged }: { e: EnquiryRow; onClose: () =
         </Item>
         <Item label="Venture">{e.ventureName ?? "—"}</Item>
         <Item label="Plot interested">{e.plotInterested ?? "—"}</Item>
-        <Item label="Type">{e.kind === "callback" ? "Callback request" : "Enquiry"}</Item>
+        <Item label="Source">
+          <SourceBadge source={e.kind === "callback" ? "callback" : e.source} />
+        </Item>
+        <Item label="Site visit date">{formatDate(e.visitDate) || "—"}</Item>
         <Item label="Page">{e.sourcePath ?? "—"}</Item>
         <div className="sm:col-span-2">
           <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Message</dt>

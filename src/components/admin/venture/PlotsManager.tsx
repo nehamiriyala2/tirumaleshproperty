@@ -22,7 +22,10 @@ type Draft = {
   status: PlotStatusKey;
   isCorner: boolean;
   notes: string;
+  phaseId: string;
 };
+
+type PhaseOption = { id: number; name: string };
 
 const toDraft = (p?: AdminPlot): Draft => ({
   plotNumber: p?.plotNumber ?? "",
@@ -35,11 +38,14 @@ const toDraft = (p?: AdminPlot): Draft => ({
   status: p?.status ?? "AVAILABLE",
   isCorner: p?.isCorner ?? false,
   notes: p?.notes ?? "",
+  phaseId: p?.phaseId == null ? "" : String(p.phaseId),
 });
 
 const FACINGS = ["East", "West", "North", "South", "North-East", "North-West", "South-East", "South-West"];
 
-export default function PlotsManager({ ventureId, plots }: { ventureId: number; plots: AdminPlot[] }) {
+export default function PlotsManager({ ventureId, plots, phases = [] }: { ventureId: number; plots: AdminPlot[]; phases?: PhaseOption[] }) {
+  const [phase, setPhase] = useState<string>("");
+  const phaseName = (id: number | null) => phases.find((p) => p.id === id)?.name ?? "";
   const router = useRouter();
   const confirm = useConfirm();
   const [items, setItems] = useState(plots);
@@ -65,9 +71,10 @@ export default function PlotsManager({ ventureId, plots }: { ventureId: number; 
     return items.filter(
       (p) =>
         (!status || p.status === status) &&
+        (!phase || (phase === "none" ? p.phaseId == null : String(p.phaseId) === phase)) &&
         (!s || [p.plotNumber, p.facing, p.dimensions, p.priceText, p.notes, p.sizeSqYd, p.sizeSqFt].some((x) => x != null && String(x).toLowerCase().includes(s))),
     );
-  }, [items, q, status]);
+  }, [items, q, status, phase]);
 
   const allShownSelected = filtered.length > 0 && filtered.every((p) => selected.has(p.id));
   const toggleAll = () =>
@@ -127,6 +134,17 @@ export default function PlotsManager({ ventureId, plots }: { ventureId: number; 
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search plot no., facing, size…" aria-label="Search plots" className={`${inputCls} pl-9`} />
         </div>
+        {phases.length > 0 && (
+          <select aria-label="Filter by phase" className={`${inputCls} lg:w-44`} value={phase} onChange={(e) => setPhase(e.target.value)}>
+            <option value="">All phases</option>
+            {phases.map((ph) => (
+              <option key={ph.id} value={String(ph.id)}>
+                {ph.name}
+              </option>
+            ))}
+            <option value="none">No phase</option>
+          </select>
+        )}
         <select aria-label="Filter by status" className={`${inputCls} lg:w-44`} value={status} onChange={(e) => setStatus(e.target.value as PlotStatusKey | "")}>
           <option value="">All statuses</option>
           {PLOT_STATUSES.map((s) => (
@@ -197,6 +215,7 @@ export default function PlotsManager({ ventureId, plots }: { ventureId: number; 
                     <input type="checkbox" className="size-4 accent-navy-800" checked={allShownSelected} onChange={toggleAll} aria-label="Select all shown plots" />
                   </th>
                   <th className="px-3 py-2.5">Plot</th>
+                  {phases.length > 0 && <th className="px-3 py-2.5">Phase</th>}
                   <th className="px-3 py-2.5">Size</th>
                   <th className="px-3 py-2.5">Facing</th>
                   <th className="px-3 py-2.5">Dimensions</th>
@@ -217,6 +236,7 @@ export default function PlotsManager({ ventureId, plots }: { ventureId: number; 
                       {p.plotNumber}
                       {p.isCorner && <span className="ml-1.5 rounded bg-gold-300/40 px-1.5 py-0.5 text-[10px] font-bold uppercase text-navy-950">Corner</span>}
                     </td>
+                    {phases.length > 0 && <td className="px-3 py-2 text-slate-700">{phaseName(p.phaseId)}</td>}
                     <td className="px-3 py-2 text-slate-700">{sizeText(p)}</td>
                     <td className="px-3 py-2 text-slate-700">{p.facing}</td>
                     <td className="px-3 py-2 text-slate-700">{p.dimensions}</td>
@@ -253,7 +273,7 @@ export default function PlotsManager({ ventureId, plots }: { ventureId: number; 
                       Plot {p.plotNumber}
                       {p.isCorner && <span className="ml-1.5 text-xs font-bold text-gold-600">Corner</span>}
                     </p>
-                    <p className="text-sm text-slate-600">{[sizeText(p), p.facing, p.dimensions, p.priceText || formatINR(p.priceValue)].filter(Boolean).join(" · ") || "No details"}</p>
+                    <p className="text-sm text-slate-600">{[phaseName(p.phaseId), sizeText(p), p.facing, p.dimensions, p.priceText || formatINR(p.priceValue)].filter(Boolean).join(" · ") || "No details"}</p>
                     <div className="mt-2 flex items-center gap-2">
                       <StatusSelect value={p.status} onChange={(s) => changeStatus([p.id], s)} label={`Status of plot ${p.plotNumber}`} disabled={pending} />
                       <button type="button" className={btn.icon} onClick={() => setEditing(p)} aria-label={`Edit plot ${p.plotNumber}`}>
@@ -274,6 +294,7 @@ export default function PlotsManager({ ventureId, plots }: { ventureId: number; 
       {editing && (
         <PlotDialog
           ventureId={ventureId}
+          phases={phases}
           plot={editing === "new" ? undefined : editing}
           onClose={() => setEditing(null)}
           onSaved={() => {
@@ -319,7 +340,19 @@ function StatusSelect({ value, onChange, label, disabled }: { value: PlotStatusK
   );
 }
 
-function PlotDialog({ ventureId, plot, onClose, onSaved }: { ventureId: number; plot?: AdminPlot; onClose: () => void; onSaved: () => void }) {
+function PlotDialog({
+  ventureId,
+  plot,
+  phases,
+  onClose,
+  onSaved,
+}: {
+  ventureId: number;
+  plot?: AdminPlot;
+  phases: PhaseOption[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const [d, setD] = useState<Draft>(() => toDraft(plot));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
@@ -335,13 +368,14 @@ function PlotDialog({ ventureId, plot, onClose, onSaved }: { ventureId: number; 
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    const parsed = plotSchema.safeParse(d);
+    const input = { ...d, phaseId: d.phaseId ? Number(d.phaseId) : null };
+    const parsed = plotSchema.safeParse(input);
     if (!parsed.success) {
       setErrors(fieldErrors(parsed.error));
       return;
     }
     start(async () => {
-      const r = plot ? await updatePlot(plot.id, d) : await createPlot(ventureId, d);
+      const r = plot ? await updatePlot(plot.id, input) : await createPlot(ventureId, input);
       if (r.ok) {
         toast.success(r.message ?? "Saved");
         onSaved();
@@ -358,6 +392,18 @@ function PlotDialog({ ventureId, plot, onClose, onSaved }: { ventureId: number; 
         <Field label="Plot number *" htmlFor="plot-plotNumber" error={errors.plotNumber}>
           <input {...inp("plotNumber", { "data-autofocus": true })} />
         </Field>
+        {phases.length > 0 && (
+          <Field label="Phase / block" htmlFor="plot-phaseId" error={errors.phaseId} className="sm:col-span-2">
+            <select id="plot-phaseId" className={inputCls} value={d.phaseId} onChange={(e) => set("phaseId", e.target.value)}>
+              <option value="">No phase</option>
+              {phases.map((ph) => (
+                <option key={ph.id} value={String(ph.id)}>
+                  {ph.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
         <Field label="Status" htmlFor="plot-status">
           <select id="plot-status" className={inputCls} value={d.status} onChange={(e) => set("status", e.target.value as PlotStatusKey)}>
             {PLOT_STATUSES.map((s) => (
@@ -452,7 +498,7 @@ function ImportDialog({ ventureId, hasPlots, onClose, onDone }: { ventureId: num
     <Modal title="Import plots from CSV" onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         <p className="text-sm text-slate-600">
-          Columns: plot_number, size_sq_yd, size_sq_ft, facing, dimensions, price_text, price_value, status (AVAILABLE / BOOKED / SOLD / HOLD),
+          Columns: plot_number, phase (name — new names create a phase; leave empty to keep the current phase), size_sq_yd, size_sq_ft, facing, dimensions, price_text, price_value, status (AVAILABLE / BOOKED / SOLD / HOLD),
           is_corner (yes/no), notes.{" "}
           <a href="/api/admin/plots/template" className="font-semibold text-navy-700 underline">
             Download the template
