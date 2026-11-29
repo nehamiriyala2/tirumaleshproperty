@@ -105,6 +105,9 @@ Cloudinary (`c_limit` — resize to fit, never crop). With the local driver they
 3. `npm run db:sql` — regenerates `database/tirumalesh_property.sql` so the phpMyAdmin file stays in sync
    with the migrations. Starter content lives in `prisma/seed-data.ts` and feeds both the SQL file and `npm run db:seed`.
 4. In production: `npx prisma migrate deploy` with the live `DATABASE_URL`.
+5. **Restart `npm run dev`** after a schema change. A dev server that was already running keeps the old
+   database client in memory and fails with errors like ``Unknown field `stats` ``. On Windows, stop the
+   dev server before `npx prisma generate`, otherwise it fails with `EPERM … query_engine-windows.dll.node`.
 
 ## 7. Scripts
 
@@ -168,4 +171,12 @@ src/app/api/                  enquiry form, uploads, CSV import/export
 - [ ] **Language:** switch to తెలుగు → labels change, venture text stays as entered.
 - [ ] **Mobile view** (phone or DevTools 360 px): menu, sticky Call/WhatsApp bar, venture cards, plot cards instead of table, lightbox pinch-zoom, no sideways scrolling.
 - [ ] **SEO:** `/sitemap.xml` lists only published ventures; page source shows `og:image` on your real domain (not localhost); `/robots.txt` blocks `/admin`.
+- [ ] **Open a venture** (e.g. `/ventures/e-city-renigunta`): the section bar (Overview · Brochure · Location · Amenities · Plots · Enquire) sticks under the header and highlights the section you scroll to; the hero slider swipes and opens the full-screen zoom.
+- [ ] **Draw hotspots:** Admin → venture → *Phases & Layout* → *Edit hotspots* → draw 3 rectangles over plots, *Auto-number*, *Save*. Reload the public page: the shapes appear on the layout, coloured by status.
+- [ ] **Click a plot hotspot:** tooltip on hover; click/tap opens the plot panel; *Enquire about this plot* pre-fills the plot number; *WhatsApp* opens with venture + plot in the message.
+- [ ] **Filter by Available:** click the *Available* status card → the table shows only orange (Available) plots; *Show all plots* clears it.
+- [ ] **Download brochure with the lead form:** *Download Brochure* → name + phone → the file downloads; Admin → Enquiries shows the lead with source *Brochure*.
+- [ ] **Send an enquiry** with a site-visit date → it appears in Admin → Enquiries with the date.
+- [ ] **Edit a plot status in admin:** Admin → venture → *Plots* → change a plot to *Sold* → reload the venture page within a few seconds: the counts, the table chip and the hotspot turn red.
+- [ ] **Status colours:** Admin → Settings → change *Available* colour → chips, legend and hotspots use the new colour.
 - [ ] **Cleanup:** delete "Test Venture" → its uploaded files are removed from `public/uploads/test-venture/` (or Cloudinary).
