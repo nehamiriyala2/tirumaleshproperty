@@ -1,0 +1,328 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useMemo, useState, useTransition, type ReactNode } from "react";
+import { toast } from "sonner";
+import { ArrowDown, ArrowUp, LoaderCircle, Plus, Save, X } from "lucide-react";
+import { createVenture, updateVenture } from "@/actions/ventures";
+import { AmenityIcon } from "@/lib/amenity-icons";
+import { PRICE_UNITS, PRICE_UNIT_LABEL, SALE_STATUSES, coordsFromMapLink, slugify } from "@/lib/format";
+import { fieldErrors, ventureSchema } from "@/lib/validation";
+import type { VentureFormValues } from "@/lib/admin-queries";
+import { useUnsavedWarning } from "../dirty";
+import { Card, Field, btn, cx, inputCls } from "../ui";
+
+const SALE_LABEL: Record<(typeof SALE_STATUSES)[number], string> = {
+  AVAILABLE: "Plots available",
+  ENQUIRE: "Enquire for availability",
+  UPCOMING: "Coming soon",
+  SOLD_OUT: "Sold out",
+};
+
+type Props = {
+  mode: "create" | "edit";
+  ventureId?: number;
+  initial: VentureFormValues;
+  amenities: { id: number; key: string; name: string }[];
+  locations: string[];
+};
+
+export default function VentureForm({ mode, ventureId, initial, amenities, locations }: Props) {
+  const router = useRouter();
+  const [v, setV] = useState<VentureFormValues>(initial);
+  const [saved, setSaved] = useState(() => JSON.stringify(initial));
+  const [slugTouched, setSlugTouched] = useState(mode === "edit");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [pending, start] = useTransition();
+  const dirty = useMemo(() => JSON.stringify(v) !== saved, [v, saved]);
+  useUnsavedWarning(dirty);
+
+  const set = <K extends keyof VentureFormValues>(k: K, val: VentureFormValues[K]) => {
+    setV((s) => {
+      const next = { ...s, [k]: val };
+      if (k === "name" && !slugTouched) next.slug = slugify(String(val));
+      return next;
+    });
+    if (errors[k as string]) setErrors(({ [k as string]: _, ...rest }) => rest);
+  };
+
+  const text = (k: keyof VentureFormValues, opts: { placeholder?: string; type?: string; inputMode?: "decimal" | "numeric" } = {}) => ({
+    id: `v-${k}`,
+    name: k,
+    value: v[k] as string,
+    onChange: (e: { target: { value: string } }) => set(k, e.target.value as never),
+    "aria-invalid": errors[k] ? true : undefined,
+    "aria-describedby": errors[k] ? `v-${k}-error` : undefined,
+    className: inputCls,
+    ...opts,
+  });
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const input = { ...v, slug: v.slug.trim(), priceUnit: v.priceUnit || null };
+    const parsed = ventureSchema.safeParse(input);
+    if (!parsed.success) {
+      const fe = fieldErrors(parsed.error);
+      setErrors(fe);
+      toast.error("Please fix the highlighted fields.");
+      document.getElementById(`v-${Object.keys(fe)[0]?.split(".")[0]}`)?.focus();
+      return;
+    }
+    start(async () => {
+      const r = mode === "create" ? await createVenture(input) : await updateVenture(ventureId!, input);
+      if (!r.ok) {
+        setErrors(r.fieldErrors ?? {});
+        toast.error(r.error);
+        return;
+      }
+      toast.success(r.message ?? "Saved");
+      setSaved(JSON.stringify(v));
+      setErrors({});
+      if (mode === "create" && r.data && "id" in r.data) router.push(`/admin/ventures/${r.data.id}?tab=images`);
+      else router.refresh();
+    });
+  }
+
+  const coords = coordsFromMapLink(v.mapLink);
+
+  return (
+    <form onSubmit={submit} noValidate className="space-y-6 pb-24">
+      <Section title="Basics">
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="Venture name *" htmlFor="v-name" error={errors.name}>
+            <input {...text("name", { placeholder: "e.g. Sri Sai Satya Puram" })} required />
+          </Field>
+          <Field
+            label="URL slug"
+            htmlFor="v-slug"
+            error={errors.slug}
+            hint={<>Page address: /ventures/{v.slug || "…"}{mode === "create" && !slugTouched ? " (from the name)" : ""}</>}
+          >
+            <input
+              {...text("slug")}
+              onChange={(e) => {
+                setSlugTouched(true);
+                set("slug", e.target.value.toLowerCase());
+              }}
+            />
+          </Field>
+          <Field label="Location (area)" htmlFor="v-location" error={errors.location} hint="Short area name used on cards and in the location filter, e.g. Renigunta.">
+            <input {...text("location")} list="v-location-list" />
+            <datalist id="v-location-list">
+              {locations.map((l) => (
+                <option key={l} value={l} />
+              ))}
+            </datalist>
+          </Field>
+          <Field label="Address" htmlFor="v-address" error={errors.address}>
+            <input {...text("address")} />
+          </Field>
+          <Field label="Sale status (shown on the site)" htmlFor="v-saleStatus">
+            <select id="v-saleStatus" className={inputCls} value={v.saleStatus} onChange={(e) => set("saleStatus", e.target.value as VentureFormValues["saleStatus"])}>
+              {SALE_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {SALE_LABEL[s]}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Visibility" htmlFor="v-status" hint="Drafts are never shown on the public site.">
+            <select id="v-status" className={inputCls} value={v.status} onChange={(e) => set("status", e.target.value as VentureFormValues["status"])}>
+              <option value="DRAFT">Draft (hidden)</option>
+              <option value="PUBLISHED">Published (live)</option>
+            </select>
+          </Field>
+        </div>
+      </Section>
+
+      <Section title="Descriptions">
+        <div className="grid gap-4">
+          <Field label="Short description" htmlFor="v-shortDescription" error={errors.shortDescription} hint="One or two sentences for venture cards." counter={{ value: v.shortDescription.length, max: 300 }}>
+            <textarea {...text("shortDescription")} rows={2} />
+          </Field>
+          <Field label="Long description" htmlFor="v-longDescription" error={errors.longDescription} hint="Leave a blank line between paragraphs.">
+            <textarea {...text("longDescription")} rows={7} />
+          </Field>
+        </div>
+      </Section>
+
+      <Section title="Price & plots">
+        <div className="grid gap-4 md:grid-cols-3">
+          <Field label="Price text (shown on the site)" htmlFor="v-priceText" error={errors.priceText} className="md:col-span-3" hint='Shown exactly as typed, e.g. "₹65,000 per ankanam". Leave empty to show "Price on request".'>
+            <input {...text("priceText")} />
+          </Field>
+          <Field label="Price value (₹)" htmlFor="v-priceValue" error={errors.priceValue}>
+            <input {...text("priceValue", { inputMode: "decimal", placeholder: "65000" })} />
+          </Field>
+          <Field label="Price unit" htmlFor="v-priceUnit" error={errors.priceUnit}>
+            <select id="v-priceUnit" className={inputCls} value={v.priceUnit} onChange={(e) => set("priceUnit", e.target.value as VentureFormValues["priceUnit"])}>
+              <option value="">—</option>
+              {PRICE_UNITS.map((u) => (
+                <option key={u} value={u}>
+                  {PRICE_UNIT_LABEL[u]}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Total plots" htmlFor="v-totalPlots" error={errors.totalPlots}>
+            <input {...text("totalPlots", { inputMode: "numeric" })} />
+          </Field>
+          <Field label="Plot size range" htmlFor="v-plotSizeRange" error={errors.plotSizeRange} className="md:col-span-3" hint="e.g. 150 – 300 sq yd">
+            <input {...text("plotSizeRange")} />
+          </Field>
+        </div>
+      </Section>
+
+      <Section title="Approval & attribution">
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="Approval type" htmlFor="v-approvalType" error={errors.approvalType} hint='e.g. "TUDA" — shows the TUDA badge when it contains TUDA.'>
+            <input {...text("approvalType")} list="v-approval-list" />
+            <datalist id="v-approval-list">
+              <option value="TUDA" />
+              <option value="DTCP" />
+              <option value="RERA" />
+            </datalist>
+          </Field>
+          <Field label="Approval / LP number" htmlFor="v-approvalNumber" error={errors.approvalNumber}>
+            <input {...text("approvalNumber")} />
+          </Field>
+          <Field label="Developer name" htmlFor="v-developerName" error={errors.developerName} hint="Optional. Shown exactly as entered under the venture.">
+            <input {...text("developerName")} />
+          </Field>
+          <Field label="Marketed by" htmlFor="v-marketedBy" error={errors.marketedBy} hint="Optional. Shown exactly as entered under the venture.">
+            <input {...text("marketedBy")} />
+          </Field>
+        </div>
+      </Section>
+
+      <Section title="Map">
+        <div className="grid gap-4 md:grid-cols-3">
+          <Field
+            label="Google Maps link"
+            htmlFor="v-mapLink"
+            error={errors.mapLink}
+            className="md:col-span-3"
+            hint={coords && !v.latitude ? `Coordinates found in the link (${coords.lat}, ${coords.lng}) — they will be used when saving.` : "Paste the share link from Google Maps."}
+          >
+            <input {...text("mapLink", { type: "url", placeholder: "https://maps.google.com/…" })} />
+          </Field>
+          <Field label="Latitude" htmlFor="v-latitude" error={errors.latitude}>
+            <input {...text("latitude", { inputMode: "decimal", placeholder: "13.6383" })} />
+          </Field>
+          <Field label="Longitude" htmlFor="v-longitude" error={errors.longitude}>
+            <input {...text("longitude", { inputMode: "decimal", placeholder: "79.5120" })} />
+          </Field>
+        </div>
+      </Section>
+
+      <Section title="Highlights / Near by" description="One point per row, e.g. “Opp. IIT Tirupati” or “10 km from the airport”.">
+        <ul className="space-y-2">
+          {v.highlights.map((h, i) => (
+            <li key={i} className="flex items-start gap-2">
+              <div className="flex-1">
+                <input
+                  id={i === 0 ? "v-highlights" : undefined}
+                  aria-label={`Highlight ${i + 1}`}
+                  className={inputCls}
+                  value={h}
+                  aria-invalid={errors[`highlights.${i}`] ? true : undefined}
+                  onChange={(e) => set("highlights", v.highlights.map((x, n) => (n === i ? e.target.value : x)))}
+                />
+                {errors[`highlights.${i}`] && <p className="mt-1 text-xs text-rose-600">{errors[`highlights.${i}`]}</p>}
+              </div>
+              <button type="button" className={btn.icon} aria-label="Move up" disabled={i === 0} onClick={() => set("highlights", move(v.highlights, i, i - 1))}>
+                <ArrowUp className="size-4" />
+              </button>
+              <button type="button" className={btn.icon} aria-label="Move down" disabled={i === v.highlights.length - 1} onClick={() => set("highlights", move(v.highlights, i, i + 1))}>
+                <ArrowDown className="size-4" />
+              </button>
+              <button type="button" className={`${btn.icon} text-rose-600 hover:bg-rose-50`} aria-label={`Remove highlight ${i + 1}`} onClick={() => set("highlights", v.highlights.filter((_, n) => n !== i))}>
+                <X className="size-4" />
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button type="button" className={`${btn.secondary} mt-3`} onClick={() => set("highlights", [...v.highlights, ""])}>
+          <Plus className="size-4" aria-hidden /> Add highlight
+        </button>
+      </Section>
+
+      <Section title="Amenities" description={`${v.amenityIds.length} selected`}>
+        <fieldset>
+          <legend className="sr-only">Amenities</legend>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {amenities.map((a) => {
+              const on = v.amenityIds.includes(a.id);
+              return (
+                <label
+                  key={a.id}
+                  className={cx(
+                    "flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition focus-within:ring-2 focus-within:ring-gold-400",
+                    on ? "border-navy-700 bg-navy-50 text-navy-950" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300",
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-navy-800"
+                    checked={on}
+                    onChange={() => set("amenityIds", on ? v.amenityIds.filter((x) => x !== a.id) : [...v.amenityIds, a.id])}
+                  />
+                  <AmenityIcon iconKey={a.key} className="size-5 shrink-0 text-gold-600" />
+                  <span>{a.name}</span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+      </Section>
+
+      <Section title="SEO" description="Optional. Used for Google results and link previews; defaults to the venture name and short description.">
+        <div className="grid gap-4">
+          <Field label="SEO title" htmlFor="v-seoTitle" error={errors.seoTitle} counter={{ value: v.seoTitle.length, max: 60 }} hint="Around 50–60 characters works best.">
+            <input {...text("seoTitle")} />
+          </Field>
+          <Field label="SEO description" htmlFor="v-seoDescription" error={errors.seoDescription} counter={{ value: v.seoDescription.length, max: 160 }} hint="Around 150–160 characters works best.">
+            <textarea {...text("seoDescription")} rows={3} />
+          </Field>
+        </div>
+      </Section>
+
+      {/* Sticky save bar */}
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur lg:left-60">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+          <span className={cx("text-sm", dirty ? "font-semibold text-amber-700" : "text-slate-500")} aria-live="polite">
+            {dirty ? "Unsaved changes" : mode === "create" ? "New venture" : "All changes saved"}
+          </span>
+          <div className="flex gap-2">
+            {dirty && mode === "edit" && (
+              <button type="button" className={btn.secondary} disabled={pending} onClick={() => { setV(JSON.parse(saved)); setErrors({}); }}>
+                Discard
+              </button>
+            )}
+            <button type="submit" className={btn.gold} disabled={pending || (!dirty && mode === "edit")}>
+              {pending ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : <Save className="size-4" aria-hidden />}
+              {mode === "create" ? "Create venture" : "Save changes"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </form>
+  );
+}
+
+function Section({ title, description, children }: { title: string; description?: ReactNode; children: ReactNode }) {
+  return (
+    <Card className="p-5 sm:p-6">
+      <h2 className="font-sans text-base font-bold text-slate-900">{title}</h2>
+      {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
+      <div className="mt-4">{children}</div>
+    </Card>
+  );
+}
+
+function move<T>(arr: T[], from: number, to: number): T[] {
+  const a = [...arr];
+  const [x] = a.splice(from, 1);
+  a.splice(to, 0, x);
+  return a;
+}
