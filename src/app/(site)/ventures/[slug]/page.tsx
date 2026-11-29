@@ -3,7 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BadgeCheck, ChevronRight, Download, FileText, MapPin, Navigation, Phone } from "lucide-react";
-import { getPublishedVentures, getSettings, getVentureBySlug } from "@/lib/queries";
+import { getPublishedVentures, getSettings, getVentureBySlug, getVentureForPreview } from "@/lib/queries";
+import { getAdmin } from "@/lib/auth/server";
 import { getT } from "@/lib/i18n/server";
 import { fill } from "@/lib/i18n/dictionary";
 import { AmenityIcon } from "@/lib/amenity-icons";
@@ -30,12 +31,28 @@ import StatValue from "@/components/ventures/microsite/StatValue";
 import PlotExplorer from "@/components/ventures/microsite/PlotExplorer";
 import MicrositeModals, { BrochureButton, EnquireButton } from "@/components/ventures/microsite/modals";
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ preview?: string }> };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+/**
+ * Published ventures for everyone. `?preview=1` additionally shows a DRAFT, but only to a
+ * signed-in admin (session verified on the server) — visitors still get a 404.
+ */
+async function loadVenture(slug: string, preview?: string) {
+  const published = await getVentureBySlug(slug);
+  if (published) return { v: published, isPreview: false };
+  if (preview === "1" && (await getAdmin().catch(() => null))) {
+    const draft = await getVentureForPreview(slug);
+    if (draft) return { v: draft, isPreview: true };
+  }
+  return { v: null, isPreview: false };
+}
+
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const v = await getVentureBySlug(slug);
+  const { preview } = await searchParams;
+  const { v, isPreview } = await loadVenture(slug, preview);
   if (!v) return { title: "Venture not found", robots: { index: false } };
+  if (isPreview) return { title: `Preview: ${v.name}`, robots: { index: false, follow: false } };
   const title = v.seoTitle || `${v.name}${v.location ? ` — Plots in ${v.location}` : ""}`;
   const description =
     v.seoDescription || v.shortDescription || `Residential open plots at ${v.name}${v.location ? `, ${v.location}` : ""}.`;
@@ -68,9 +85,15 @@ function Head({ eyebrow, title, id, tone = "light", children }: { eyebrow: strin
   );
 }
 
-export default async function VentureDetailPage({ params }: Props) {
+export default async function VentureDetailPage({ params, searchParams }: Props) {
   const { slug } = await params;
-  const [v, settings, all, { t, lang }] = await Promise.all([getVentureBySlug(slug), getSettings(), getPublishedVentures(), getT()]);
+  const { preview } = await searchParams;
+  const [{ v, isPreview }, settings, all, { t, lang }] = await Promise.all([
+    loadVenture(slug, preview),
+    getSettings(),
+    getPublishedVentures(),
+    getT(),
+  ]);
   if (!v) notFound();
 
   const slides = v.images.filter((i) => i.type !== "LAYOUT").sort((a, b) => HERO_ORDER[a.type] - HERO_ORDER[b.type]);
@@ -97,7 +120,7 @@ export default async function VentureDetailPage({ params }: Props) {
 
   const hasBrochureSection = !!v.brochure || v.documents.length > 0;
   const hasLocation = !!(v.locationText || v.nearby.length || embed);
-  const hasAbout = v.stats.length > 0 || longParas.length > 0 || facts.length > 0;
+  const hasAbout = v.stats.length > 0 || longParas.length > 0 || facts.length > 0 || v.highlights.length > 0;
 
   const nav: NavItem[] = [
     { id: "overview", label: t("micro.nav.overview") },
@@ -128,6 +151,11 @@ export default async function VentureDetailPage({ params }: Props) {
 
   return (
     <>
+      {isPreview && (
+        <div role="status" className="sticky top-0 z-[60] bg-amber-400 px-4 py-2.5 text-center text-sm font-bold text-navy-950 shadow">
+          {t("micro.draftPreview")}
+        </div>
+      )}
       <SectionNav items={nav} />
 
       {/* 1. Hero */}
@@ -247,6 +275,19 @@ export default async function VentureDetailPage({ params }: Props) {
                     ))}
                   </dl>
                 )}
+              </div>
+            )}
+            {v.highlights.length > 0 && (
+              <div className="mt-10">
+                <h3 className="font-sans text-sm font-bold uppercase tracking-[0.14em] text-gold-300">{t("micro.highlights")}</h3>
+                <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {v.highlights.map((h, i) => (
+                    <li key={i} className="flex gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-navy-100/90">
+                      <span className="mt-1.5 size-2 shrink-0 rotate-45 bg-gold-400" aria-hidden />
+                      <span>{h}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
           </div>

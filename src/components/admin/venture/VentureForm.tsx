@@ -11,6 +11,15 @@ import { fieldErrors, ventureSchema } from "@/lib/validation";
 import type { VentureFormValues } from "@/lib/admin-queries";
 import { useUnsavedWarning } from "../dirty";
 import { Card, Field, btn, cx, inputCls, saveBarCls, saveBarInnerCls } from "../ui";
+import SelectOrOther from "../SelectOrOther";
+
+const APPROVAL_TYPES = [
+  { value: "TUDA", label: "TUDA (Tirupati Urban Development Authority)" },
+  { value: "DTCP", label: "DTCP (Town & Country Planning)" },
+  { value: "RERA", label: "RERA" },
+  { value: "TUDA & RERA", label: "TUDA & RERA" },
+  { value: "Gram Panchayat", label: "Gram Panchayat" },
+];
 
 const SALE_LABEL: Record<(typeof SALE_STATUSES)[number], string> = {
   AVAILABLE: "Plots available",
@@ -119,13 +128,18 @@ export default function VentureForm({ mode, ventureId, initial, amenities, locat
               }}
             />
           </Field>
-          <Field label="Location (area)" htmlFor="v-location" error={errors.location} hint="Short area name used on cards and in the location filter, e.g. Renigunta.">
-            <input {...text("location")} list="v-location-list" />
-            <datalist id="v-location-list">
-              {locations.map((l) => (
-                <option key={l} value={l} />
-              ))}
-            </datalist>
+          <Field label="Location (area)" htmlFor="v-location" error={errors.location} hint="Used on cards and in the website's location filter. Manage the list in Locations.">
+            <SelectOrOther
+              id="v-location"
+              value={v.location}
+              onChange={(val) => set("location", val)}
+              options={locations}
+              placeholder="Select a location"
+              otherLabel="Other location…"
+              otherPlaceholder="e.g. Renigunta"
+              maxLength={160}
+              invalid={!!errors.location}
+            />
           </Field>
           <Field label="Sale status (shown on the site)" htmlFor="v-saleStatus">
             <select id="v-saleStatus" className={inputCls} value={v.saleStatus} onChange={(e) => set("saleStatus", e.target.value as VentureFormValues["saleStatus"])}>
@@ -191,13 +205,18 @@ export default function VentureForm({ mode, ventureId, initial, amenities, locat
       {show("approval") && (
       <Section title="Approval & attribution">
         <div className="grid gap-4 md:grid-cols-2">
-          <Field label="Approval type" htmlFor="v-approvalType" error={errors.approvalType} hint='e.g. "TUDA" — shows the TUDA badge when it contains TUDA.'>
-            <input {...text("approvalType")} list="v-approval-list" />
-            <datalist id="v-approval-list">
-              <option value="TUDA" />
-              <option value="DTCP" />
-              <option value="RERA" />
-            </datalist>
+          <Field label="Approval type" htmlFor="v-approvalType" error={errors.approvalType} hint="TUDA shows the TUDA-approved badge on the website.">
+            <SelectOrOther
+              id="v-approvalType"
+              value={v.approvalType}
+              onChange={(val) => set("approvalType", val)}
+              options={APPROVAL_TYPES}
+              placeholder="Not specified"
+              otherLabel="Other approval…"
+              otherPlaceholder="e.g. AP-RERA"
+              maxLength={80}
+              invalid={!!errors.approvalType}
+            />
           </Field>
           <Field label="Approval / LP number" htmlFor="v-approvalNumber" error={errors.approvalNumber}>
             <input {...text("approvalNumber")} />

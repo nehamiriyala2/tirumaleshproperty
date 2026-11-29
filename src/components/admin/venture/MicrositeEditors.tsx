@@ -12,6 +12,7 @@ import { useUnsavedWarning } from "../dirty";
 import { useConfirm } from "../Confirm";
 import { Dropzone } from "../Dropzone";
 import { Card, EmptyState, Field, btn, cx, inputCls } from "../ui";
+import SelectOrOther from "../SelectOrOther";
 
 /* ---------------------------------------------------------------- shared row-list editor */
 
@@ -221,13 +222,6 @@ export function StatsEditor({ ventureId, initial }: { ventureId: number; initial
         return r.success ? null : fieldErrors(r.error);
       }}
       save={(rows) => saveVentureStats(ventureId, rows)}
-      footer={
-        <datalist id="stat-labels">
-          {STAT_SUGGESTIONS.map((s) => (
-            <option key={s} value={s} />
-          ))}
-        </datalist>
-      }
       renderRow={(row, set, i, errors) => (
         <div className="grid gap-2 sm:grid-cols-[10rem_1fr]">
           <div>
@@ -241,7 +235,17 @@ export function StatsEditor({ ventureId, initial }: { ventureId: number; initial
             <label className="mb-1 block text-xs font-semibold text-slate-700" htmlFor={`stat-label-${i}`}>
               Label
             </label>
-            <input id={`stat-label-${i}`} className={inputCls} list="stat-labels" value={row.label} maxLength={80} placeholder="e.g. Acres" onChange={(e) => set({ label: e.target.value })} aria-invalid={errors[`${i}.label`] ? true : undefined} />
+            <SelectOrOther
+              id={`stat-label-${i}`}
+              value={row.label}
+              onChange={(label) => set({ label })}
+              options={STAT_SUGGESTIONS}
+              placeholder="Choose a label"
+              otherLabel="Custom label…"
+              otherPlaceholder="e.g. Villas"
+              maxLength={80}
+              invalid={!!errors[`${i}.label`]}
+            />
             {err(errors, `${i}.label`)}
           </div>
         </div>
@@ -253,6 +257,7 @@ export function StatsEditor({ ventureId, initial }: { ventureId: number; initial
 /* ---------------------------------------------------------------- near by */
 
 type NearRow = { label: string; distanceText: string };
+const DISTANCE_SUGGESTIONS = ["2 min", "5 min", "10 min", "15 min", "20 min", "30 min", "1 km", "2 km", "5 km", "10 km", "15 km", "20 km"];
 
 export function NearbyEditor({ ventureId, initial }: { ventureId: number; initial: NearRow[] }) {
   return (
@@ -270,7 +275,7 @@ export function NearbyEditor({ ventureId, initial }: { ventureId: number; initia
       }}
       save={(rows) => saveNearby(ventureId, rows)}
       renderRow={(row, set, i, errors) => (
-        <div className="grid gap-2 sm:grid-cols-[1fr_9rem]">
+        <div className="grid gap-2 sm:grid-cols-[1fr_12rem]">
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700" htmlFor={`near-label-${i}`}>
               Place
@@ -282,7 +287,16 @@ export function NearbyEditor({ ventureId, initial }: { ventureId: number; initia
             <label className="mb-1 block text-xs font-semibold text-slate-700" htmlFor={`near-dist-${i}`}>
               Distance
             </label>
-            <input id={`near-dist-${i}`} className={inputCls} value={row.distanceText} maxLength={60} placeholder="e.g. 10 km" onChange={(e) => set({ distanceText: e.target.value })} />
+            <SelectOrOther
+              id={`near-dist-${i}`}
+              value={row.distanceText}
+              onChange={(distanceText) => set({ distanceText })}
+              options={DISTANCE_SUGGESTIONS}
+              placeholder="No distance"
+              otherLabel="Other…"
+              otherPlaceholder="e.g. 12 km"
+              maxLength={60}
+            />
             {err(errors, `${i}.distanceText`)}
           </div>
         </div>

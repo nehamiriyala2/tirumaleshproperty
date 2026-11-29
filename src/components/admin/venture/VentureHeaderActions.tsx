@@ -46,9 +46,19 @@ export default function VentureHeaderActions({
         {published ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
         {published ? "Unpublish" : "Publish"}
       </button>
-      {published && (
+      {published ? (
         <a href={`/ventures/${slug}`} target="_blank" rel="noopener noreferrer" className={btn.secondary}>
           <ExternalLink className="size-4" aria-hidden /> View on site
+        </a>
+      ) : (
+        <a
+          href={`/ventures/${slug}?preview=1`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={btn.secondary}
+          title="See this draft as it will look on the website (only you can see it)"
+        >
+          <ExternalLink className="size-4" aria-hidden /> Preview on site
         </a>
       )}
       <button

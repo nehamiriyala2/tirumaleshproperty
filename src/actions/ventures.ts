@@ -123,11 +123,17 @@ export async function deleteVenture(id: number): Promise<ActionResult> {
   await requireAdmin();
   const v = await prisma.venture.findUnique({
     where: { id },
-    include: { images: { select: { storageKeys: true } }, documents: { select: { storageKeys: true } } },
+    include: {
+      images: { select: { storageKeys: true } },
+      documents: { select: { storageKeys: true } },
+      phases: { select: { storageKeys: true } },
+    },
   });
   if (!v) return { ok: false, error: "Venture not found." };
   await prisma.venture.delete({ where: { id } });
-  await removeStoredFiles([...v.images, ...v.documents].flatMap((x) => (Array.isArray(x.storageKeys) ? x.storageKeys : [])));
+  // Every uploaded file of the venture: images, documents, phase layout images and the brochure.
+  const keyLists = [...v.images, ...v.documents, ...v.phases].map((x) => x.storageKeys).concat([v.brochureStorageKeys]);
+  await removeStoredFiles(keyLists.flatMap((k) => (Array.isArray(k) ? k : [])));
   revalidateVentures(v.slug);
   return { ok: true, message: `${v.name} deleted.` };
 }

@@ -175,9 +175,23 @@ export const getPublishedVentures = unstable_cache(
 );
 
 export const getVentureBySlug = unstable_cache(
-  async (slug: string): Promise<VentureDetailDTO | null> => {
+  async (slug: string): Promise<VentureDetailDTO | null> => loadVentureDetail(slug, false),
+  ["venture-by-slug"],
+  { tags: [TAGS.ventures], revalidate: 3600 },
+);
+
+/**
+ * Admin-only draft preview: same data, drafts included, never cached.
+ * The caller MUST verify the admin session first (see /ventures/[slug]?preview=1).
+ */
+export async function getVentureForPreview(slug: string): Promise<VentureDetailDTO | null> {
+  return loadVentureDetail(slug, true);
+}
+
+async function loadVentureDetail(slug: string, includeDrafts: boolean): Promise<VentureDetailDTO | null> {
+  {
     const v = await prisma.venture.findFirst({
-      where: { slug, status: "PUBLISHED" },
+      where: includeDrafts ? { slug } : { slug, status: "PUBLISHED" },
       include: {
         images: { select: imageSelect, orderBy: [{ sortOrder: "asc" }, { id: "asc" }] },
         amenities: { include: { amenity: true }, orderBy: { amenity: { sortOrder: "asc" } } },
@@ -281,10 +295,8 @@ export const getVentureBySlug = unstable_cache(
         })),
       })),
     };
-  },
-  ["venture-by-slug"],
-  { tags: [TAGS.ventures], revalidate: 3600 },
-);
+  }
+}
 
 /** Minimal list for the sitemap. */
 export const getPublishedSlugs = unstable_cache(

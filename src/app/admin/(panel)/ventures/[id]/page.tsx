@@ -77,6 +77,13 @@ export default async function EditVenturePage({
         actions={<VentureHeaderActions id={v.id} slug={v.slug} name={v.name} status={v.status} />}
       />
 
+      {v.status === "DRAFT" && (
+        <div role="status" className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <strong className="font-semibold">This venture is a draft — it is hidden on the website.</strong>
+          <span>Your saved changes are kept. Use “Preview on site” to check them, then click “Publish” to make it live.</span>
+        </div>
+      )}
+
       <div role="tablist" aria-label="Venture sections" className="no-scrollbar mb-6 flex gap-1 overflow-x-auto border-b border-admin-border">
         {TABS.map((t) => {
           const n = t.count ? t.count(v) : null;
@@ -107,8 +114,8 @@ export default async function EditVenturePage({
         {current === "brochure" && <BrochureManager ventureId={v.id} brochure={v.brochure} />}
         {current === "location" && (
           <div className="space-y-6">
-            <VentureForm key={v.updatedAt} {...formProps} sections={["location"]} />
-            <NearbyEditor key={v.updatedAt} ventureId={v.id} initial={v.nearby} />
+            <VentureForm key={`form-${v.updatedAt}`} {...formProps} sections={["location"]} />
+            <NearbyEditor key={`nearby-${v.updatedAt}`} ventureId={v.id} initial={v.nearby} />
           </div>
         )}
         {current === "amenities" && <VentureForm key={v.updatedAt} {...formProps} sections={["amenities"]} />}

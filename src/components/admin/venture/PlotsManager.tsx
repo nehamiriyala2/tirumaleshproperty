@@ -10,6 +10,7 @@ import { fieldErrors, plotSchema } from "@/lib/validation";
 import type { AdminPlot } from "@/lib/admin-queries";
 import { Modal, useConfirm } from "../Confirm";
 import { Card, EmptyState, Field, PLOT_LABEL, PlotChip, btn, cx, inputCls } from "../ui";
+import SelectOrOther from "../SelectOrOther";
 
 type Draft = {
   plotNumber: string;
@@ -438,12 +439,17 @@ function PlotDialog({
           <input {...inp("sizeSqFt", { inputMode: "decimal" })} />
         </Field>
         <Field label="Facing" htmlFor="plot-facing" error={errors.facing}>
-          <input {...inp("facing", { list: "plot-facings" })} />
-          <datalist id="plot-facings">
-            {FACINGS.map((f) => (
-              <option key={f} value={f} />
-            ))}
-          </datalist>
+          <SelectOrOther
+            id="plot-facing"
+            value={d.facing}
+            onChange={(val) => set("facing", val)}
+            options={FACINGS}
+            placeholder="Not specified"
+            otherLabel="Other facing…"
+            otherPlaceholder="e.g. East & North (corner)"
+            maxLength={40}
+            invalid={!!errors.facing}
+          />
         </Field>
         <Field label="Dimensions" htmlFor="plot-dimensions" error={errors.dimensions} hint="e.g. 30 x 60 ft">
           <input {...inp("dimensions")} />
