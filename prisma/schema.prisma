@@ -1,0 +1,343 @@
+// Tirumalesh Developers — database schema (MySQL / MariaDB, utf8mb4).
+// Local: XAMPP MySQL. Production: any hosted MySQL. Only DATABASE_URL changes.
+// Keep database/tirumalesh_property.sql in sync: run `npm run db:sql` after changing this file
+// and creating a migration.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------- enums
+
+enum VentureStatus {
+  DRAFT
+  PUBLISHED
+}
+
+/// Sales status shown on the public site and used by the "status" filter.
+enum SaleStatus {
+  AVAILABLE
+  ENQUIRE
+  UPCOMING
+  SOLD_OUT
+}
+
+enum PriceUnit {
+  PER_ANKANAM
+  PER_SQ_YD
+  PER_SQ_FT
+  TOTAL
+}
+
+enum ImageType {
+  COVER
+  GALLERY
+  LAYOUT
+  BROCHURE
+  SITE_PHOTO
+}
+
+enum PlotStatus {
+  AVAILABLE
+  BOOKED
+  SOLD
+  HOLD
+}
+
+enum DocumentType {
+  APPROVAL
+  BROCHURE
+  LAYOUT
+  OTHER
+}
+
+enum GalleryType {
+  SITE_PHOTO
+  LAYOUT
+  DOCUMENT
+}
+
+enum EnquiryStatus {
+  NEW
+  CONTACTED
+  CLOSED
+}
+
+// ---------------------------------------------------------------- models
+
+model Admin {
+  id           Int       @id @default(autoincrement())
+  email        String    @unique @db.VarChar(191)
+  passwordHash String    @map("password_hash") @db.VarChar(100)
+  name         String?   @db.VarChar(120)
+  lastLoginAt  DateTime? @map("last_login_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  @@map("admins")
+}
+
+model Venture {
+  id               Int           @id @default(autoincrement())
+  name             String        @db.VarChar(160)
+  slug             String        @unique @db.VarChar(191)
+  /// Short area name used on cards and in the location filter (e.g. "Renigunta").
+  location         String?       @db.VarChar(160)
+  address          String?       @db.VarChar(500)
+  shortDescription String?       @map("short_description") @db.Text
+  longDescription  String?       @map("long_description") @db.Text
+  priceText        String?       @map("price_text") @db.VarChar(160)
+  priceValue       Decimal?      @map("price_value") @db.Decimal(14, 2)
+  priceUnit        PriceUnit?    @map("price_unit")
+  plotSizeRange    String?       @map("plot_size_range") @db.VarChar(160)
+  approvalType     String?       @map("approval_type") @db.VarChar(80)
+  approvalNumber   String?       @map("approval_number") @db.VarChar(160)
+  totalPlots       Int?          @map("total_plots")
+  developerName    String?       @map("developer_name") @db.VarChar(160)
+  marketedBy       String?       @map("marketed_by") @db.VarChar(160)
+  mapLink          String?       @map("map_link") @db.VarChar(1000)
+  latitude         Decimal?      @db.Decimal(10, 7)
+  longitude        Decimal?      @db.Decimal(10, 7)
+  /// JSON array of strings ("Highlights / Near by" bullets).
+  highlights       Json?
+  seoTitle         String?       @map("seo_title") @db.VarChar(160)
+  seoDescription   String?       @map("seo_description") @db.VarChar(320)
+  status           VentureStatus @default(DRAFT)
+  saleStatus       SaleStatus    @default(ENQUIRE) @map("sale_status")
+  displayOrder     Int           @default(0) @map("display_order")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+  updatedBy        String?       @map("updated_by") @db.VarChar(191)
+
+  images       VentureImage[]
+  plots        Plot[]
+  amenities    VentureAmenity[]
+  documents    Document[]
+  galleryItems GalleryItem[]
+  enquiries    Enquiry[]
+
+  @@index([status])
+  @@index([displayOrder])
+  @@map("ventures")
+}
+
+model VentureImage {
+  id         Int       @id @default(autoincrement())
+  ventureId  Int       @map("venture_id")
+  type       ImageType @default(GALLERY)
+  /// Original file, exactly as uploaded.
+  url        String    @db.VarChar(1000)
+  urlLarge   String?   @map("url_large") @db.VarChar(1000)
+  urlMedium  String?   @map("url_medium") @db.VarChar(1000)
+  urlThumb   String?   @map("url_thumb") @db.VarChar(1000)
+  width      Int?
+  height     Int?
+  alt        String?   @db.VarChar(300)
+  caption    String?   @db.VarChar(300)
+  sortOrder  Int       @default(0) @map("sort_order")
+  /// JSON array of storage keys (original + variants) used to delete files.
+  storageKeys Json?    @map("storage_keys")
+  bytes      Int?
+  mimeType   String?   @map("mime_type") @db.VarChar(80)
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  updatedBy  String?   @map("updated_by") @db.VarChar(191)
+
+  venture Venture @relation(fields: [ventureId], references: [id], onDelete: Cascade)
+
+  @@index([ventureId])
+  @@index([ventureId, type, sortOrder])
+  @@map("venture_images")
+}
+
+model Plot {
+  id         Int        @id @default(autoincrement())
+  ventureId  Int        @map("venture_id")
+  plotNumber String     @map("plot_number") @db.VarChar(32)
+  sizeSqYd   Decimal?   @map("size_sq_yd") @db.Decimal(10, 2)
+  sizeSqFt   Decimal?   @map("size_sq_ft") @db.Decimal(10, 2)
+  facing     String?    @db.VarChar(40)
+  dimensions String?    @db.VarChar(120)
+  priceText  String?    @map("price_text") @db.VarChar(120)
+  priceValue Decimal?   @map("price_value") @db.Decimal(14, 2)
+  status     PlotStatus @default(AVAILABLE)
+  isCorner   Boolean    @default(false) @map("is_corner")
+  notes      String?    @db.VarChar(500)
+  sortOrder  Int        @default(0) @map("sort_order")
+  createdAt  DateTime   @default(now()) @map("created_at")
+  updatedAt  DateTime   @updatedAt @map("updated_at")
+  updatedBy  String?    @map("updated_by") @db.VarChar(191)
+
+  venture Venture @relation(fields: [ventureId], references: [id], onDelete: Cascade)
+
+  @@unique([ventureId, plotNumber])
+  @@index([ventureId])
+  @@index([status])
+  @@map("plots")
+}
+
+model Amenity {
+  id        Int     @id @default(autoincrement())
+  /// Icon key from the predefined set in src/lib/amenity-icons.tsx.
+  key       String  @unique @db.VarChar(64)
+  name      String  @db.VarChar(120)
+  nameTe    String? @map("name_te") @db.VarChar(160)
+  sortOrder Int     @default(0) @map("sort_order")
+
+  ventures VentureAmenity[]
+
+  @@map("amenities")
+}
+
+model VentureAmenity {
+  ventureId Int @map("venture_id")
+  amenityId Int @map("amenity_id")
+
+  venture Venture @relation(fields: [ventureId], references: [id], onDelete: Cascade)
+  amenity Amenity @relation(fields: [amenityId], references: [id], onDelete: Cascade)
+
+  @@id([ventureId, amenityId])
+  @@index([amenityId])
+  @@map("venture_amenities")
+}
+
+model Document {
+  id          Int          @id @default(autoincrement())
+  ventureId   Int?         @map("venture_id")
+  title       String       @db.VarChar(200)
+  type        DocumentType @default(OTHER)
+  url         String       @db.VarChar(1000)
+  storageKeys Json?        @map("storage_keys")
+  bytes       Int?
+  mimeType    String?      @map("mime_type") @db.VarChar(80)
+  sortOrder   Int          @default(0) @map("sort_order")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+  updatedBy   String?      @map("updated_by") @db.VarChar(191)
+
+  venture Venture? @relation(fields: [ventureId], references: [id], onDelete: Cascade)
+
+  @@index([ventureId])
+  @@map("documents")
+}
+
+model GalleryItem {
+  id          Int         @id @default(autoincrement())
+  ventureId   Int?        @map("venture_id")
+  type        GalleryType @default(SITE_PHOTO)
+  title       String?     @db.VarChar(200)
+  alt         String?     @db.VarChar(300)
+  url         String      @db.VarChar(1000)
+  urlLarge    String?     @map("url_large") @db.VarChar(1000)
+  urlMedium   String?     @map("url_medium") @db.VarChar(1000)
+  urlThumb    String?     @map("url_thumb") @db.VarChar(1000)
+  width       Int?
+  height      Int?
+  storageKeys Json?       @map("storage_keys")
+  published   Boolean     @default(true)
+  sortOrder   Int         @default(0) @map("sort_order")
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+  updatedBy   String?     @map("updated_by") @db.VarChar(191)
+
+  venture Venture? @relation(fields: [ventureId], references: [id], onDelete: SetNull)
+
+  @@index([ventureId])
+  @@index([published, sortOrder])
+  @@map("gallery_items")
+}
+
+model Location {
+  id          Int      @id @default(autoincrement())
+  name        String   @db.VarChar(120)
+  slug        String   @unique @db.VarChar(191)
+  description String?  @db.Text
+  /// Free text, e.g. "15 min from Tirupati".
+  distance    String?  @db.VarChar(160)
+  /// Google Maps search text or link used for the embedded map.
+  mapQuery    String?  @map("map_query") @db.VarChar(500)
+  imageUrl    String?  @map("image_url") @db.VarChar(1000)
+  imageWidth  Int?     @map("image_width")
+  imageHeight Int?     @map("image_height")
+  storageKeys Json?    @map("storage_keys")
+  published   Boolean  @default(true)
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  updatedBy   String?  @map("updated_by") @db.VarChar(191)
+
+  @@index([published, sortOrder])
+  @@map("locations")
+}
+
+model Enquiry {
+  id             Int           @id @default(autoincrement())
+  name           String        @db.VarChar(120)
+  phone          String        @db.VarChar(20)
+  ventureId      Int?          @map("venture_id")
+  /// Venture name at the time of the enquiry (kept even if the venture is deleted).
+  ventureName    String?       @map("venture_name") @db.VarChar(160)
+  plotInterested String?       @map("plot_interested") @db.VarChar(60)
+  message        String?       @db.Text
+  kind           String        @default("enquiry") @db.VarChar(20)
+  sourcePath     String?       @map("source_path") @db.VarChar(300)
+  status         EnquiryStatus @default(NEW)
+  notes          String?       @db.Text
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+  updatedBy      String?       @map("updated_by") @db.VarChar(191)
+
+  venture Venture? @relation(fields: [ventureId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([ventureId])
+  @@map("enquiries")
+}
+
+/// Single row (id = 1) holding company-wide settings.
+model SiteSetting {
+  id              Int      @id @default(1)
+  companyName     String   @default("Tirumalesh Developers") @map("company_name") @db.VarChar(160)
+  tagline         String?  @db.VarChar(200)
+  phone           String?  @db.VarChar(40)
+  whatsapp        String?  @db.VarChar(20)
+  whatsappMessage String?  @map("whatsapp_message") @db.VarChar(500)
+  email           String?  @db.VarChar(191)
+  address         String?  @db.VarChar(500)
+  officeHours     String?  @map("office_hours") @db.VarChar(160)
+  facebookUrl     String?  @map("facebook_url") @db.VarChar(500)
+  instagramUrl    String?  @map("instagram_url") @db.VarChar(500)
+  youtubeUrl      String?  @map("youtube_url") @db.VarChar(500)
+  heroTitle       String?  @map("hero_title") @db.VarChar(200)
+  heroSubtitle    String?  @map("hero_subtitle") @db.VarChar(500)
+  heroImageUrl    String?  @map("hero_image_url") @db.VarChar(1000)
+  heroImageWidth  Int?     @map("hero_image_width")
+  heroImageHeight Int?     @map("hero_image_height")
+  logoUrl         String?  @map("logo_url") @db.VarChar(1000)
+  logoWidth       Int?     @map("logo_width")
+  logoHeight      Int?     @map("logo_height")
+  /// Leave a stat empty to have it calculated from the database.
+  statVentures    Int?     @map("stat_ventures")
+  statLocations   Int?     @map("stat_locations")
+  statTuda        Int?     @map("stat_tuda")
+  statHappyBuyers Int?     @map("stat_happy_buyers")
+  aboutText       String?  @map("about_text") @db.Text
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  updatedBy       String?  @map("updated_by") @db.VarChar(191)
+
+  @@map("site_settings")
+}
+
+/// Fixed-window counters for login and enquiry rate limiting (works on serverless).
+model RateLimit {
+  key     String   @id @db.VarChar(191)
+  count   Int      @default(0)
+  resetAt DateTime @map("reset_at")
+
+  @@map("rate_limits")
+}

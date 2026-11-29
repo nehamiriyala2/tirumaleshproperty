@@ -8,3 +8,5 @@ next-env.d.ts
 .env
 # enquiry submissions (personal data) — never commit
 data/*.json
+# admin uploads (local storage driver)
+public/uploads/
