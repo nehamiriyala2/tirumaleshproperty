@@ -46,6 +46,8 @@
   --color-brand-gold: #f5a800;
   --color-brand-gold-hover: #e09a00;
   --color-gold-soft: #fff6dd;
+  --color-sidebar-from: #06163a; /* brand navy */
+  --color-sidebar-to: #0b2560; /* slightly lighter navy (gradient end) */
   --color-success: #16a34a;
   --color-success-soft: #e8f7ee;
   --color-success-ink: #15803d;
@@ -326,3 +328,10 @@
 @media (prefers-reduced-motion: reduce) {
   .admin-fade-up, .admin-pop, .admin-drawer-in { animation: none !important; opacity: 1 !important; transform: none !important; }
 }
+
+/* Thin scrollbar for the navy sidebar (only appears when the viewport is very short). */
+.admin-scroll { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.2) transparent; }
+.admin-scroll::-webkit-scrollbar { width: 6px; }
+.admin-scroll::-webkit-scrollbar-button { display: none; height: 0; }
+.admin-scroll::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 0.2); border-radius: 999px; }
+.admin-scroll::-webkit-scrollbar-track { background: transparent; }

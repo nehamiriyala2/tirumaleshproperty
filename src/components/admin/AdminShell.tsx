@@ -1,142 +1,187 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
-import {
-  Building,
-  ExternalLink,
-  Images,
-  Inbox,
-  LayoutDashboard,
-  LogOut,
-  MapPinned,
-  Menu,
-  Settings,
-  X,
-} from "lucide-react";
-import { logout } from "@/actions/auth";
-import { GuardedLink } from "./dirty";
-import { cx } from "./ui";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import type { ShellEnquiry, ShellLogo, ShellVenture } from "@/lib/admin-queries";
+import CommandPalette from "./CommandPalette";
+import Sidebar, { type ShellAdmin } from "./Sidebar";
+import Topbar from "./Topbar";
 
-const NAV = [
-  { href: "/admin", label: "Dashboard", Icon: LayoutDashboard },
-  { href: "/admin/ventures", label: "Ventures", Icon: Building },
-  { href: "/admin/enquiries", label: "Enquiries", Icon: Inbox, badge: true },
-  { href: "/admin/gallery", label: "Gallery", Icon: Images },
-  { href: "/admin/locations", label: "Locations", Icon: MapPinned },
-  { href: "/admin/settings", label: "Settings", Icon: Settings },
-];
+/* ---------------------------------------------------------------- collapse preference (localStorage) */
 
-export default function AdminShell({ email, newEnquiries, children }: { email: string; newEnquiries: number; children: ReactNode }) {
+const KEY = "td-admin-sidebar-collapsed";
+const listeners = new Set<() => void>();
+let collapsedPref: boolean | null = null;
+
+function readPref(): boolean {
+  try {
+    return window.localStorage.getItem(KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function subscribe(cb: () => void) {
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === KEY) {
+      collapsedPref = readPref();
+      cb();
+    }
+  };
+  listeners.add(cb);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(cb);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+const getSnapshot = () => (collapsedPref ??= readPref());
+/** Server render and hydration always use the expanded sidebar, so markup matches; the stored preference applies right after. */
+const getServerSnapshot = () => false;
+function setPref(v: boolean) {
+  collapsedPref = v;
+  try {
+    window.localStorage.setItem(KEY, v ? "1" : "0");
+  } catch {
+    /* private mode / blocked storage: keep the in-memory value */
+  }
+  listeners.forEach((l) => l());
+}
+
+/* ---------------------------------------------------------------- shell */
+
+export default function AdminShell({
+  admin,
+  logo,
+  companyName,
+  newEnquiries,
+  latestNew,
+  ventures,
+  children,
+}: {
+  admin: ShellAdmin;
+  logo: ShellLogo;
+  companyName: string;
+  newEnquiries: number;
+  latestNew: ShellEnquiry[];
+  ventures: ShellVenture[];
+  children: ReactNode;
+}) {
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
-  useEffect(() => setOpen(false), [pathname]);
+  const collapsed = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const [drawer, setDrawer] = useState(false);
+  const [palette, setPalette] = useState(false);
+
+  // Close the drawer / palette when the route changes.
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    setDrawer(false);
+    setPalette(false);
+  }, [pathname]);
+
+  // Ctrl/Cmd+K toggles the command palette from anywhere in the admin.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setDrawer(false);
+        setPalette((p) => !p);
+      }
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, []);
 
-  const active = (href: string) => (href === "/admin" ? pathname === "/admin" : pathname.startsWith(href));
-
-  const nav = (
-    <nav aria-label="Admin" className="flex h-full flex-col">
-      <div className="flex items-center gap-2 px-4 py-5">
-        <span className="flex size-9 items-center justify-center rounded-lg bg-gold-500 font-display text-lg font-bold text-navy-950">T</span>
-        <span className="leading-tight">
-          <span className="block text-sm font-bold text-white">Tirumalesh</span>
-          <span className="block text-xs text-navy-200">Admin panel</span>
-        </span>
-      </div>
-      <ul className="flex-1 space-y-0.5 px-2">
-        {NAV.map(({ href, label, Icon, badge }) => (
-          <li key={href}>
-            <GuardedLink
-              href={href}
-              aria-current={active(href) ? "page" : undefined}
-              className={cx(
-                "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-gold-400",
-                active(href) ? "bg-white/10 text-white" : "text-navy-100/80 hover:bg-white/5 hover:text-white",
-              )}
-            >
-              <Icon className={cx("size-4.5", active(href) ? "text-gold-400" : "")} aria-hidden />
-              <span className="flex-1">{label}</span>
-              {badge && newEnquiries > 0 && (
-                <span className="rounded-full bg-gold-500 px-2 py-0.5 text-xs font-bold text-navy-950" aria-label={`${newEnquiries} new`}>
-                  {newEnquiries}
-                </span>
-              )}
-            </GuardedLink>
-          </li>
-        ))}
-        <li className="pt-2">
-          <a
-            href="/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-navy-100/80 transition hover:bg-white/5 hover:text-white"
-          >
-            <ExternalLink className="size-4.5" aria-hidden /> View site
-          </a>
-        </li>
-      </ul>
-      <div className="border-t border-white/10 p-4">
-        <p className="truncate text-xs text-navy-200" title={email}>
-          Signed in as
-          <span className="block truncate text-sm font-medium text-white">{email}</span>
-        </p>
-        <form action={logout} className="mt-3">
-          <button
-            type="submit"
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-white transition hover:bg-white/10"
-          >
-            <LogOut className="size-4" aria-hidden /> Log out
-          </button>
-        </form>
-      </div>
-    </nav>
-  );
+  const closePalette = useCallback(() => setPalette(false), []);
+  const shared = { pathname, admin, logo, companyName, newEnquiries };
 
   return (
-    <div className="min-h-dvh bg-slate-50 font-sans text-slate-900">
-      {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 hidden w-60 bg-navy-950 lg:block">{nav}</aside>
+    <div
+      className="admin-ui min-h-dvh font-sans text-[15px] antialiased"
+      style={{ "--admin-sidebar-w": collapsed ? "72px" : "264px" } as CSSProperties}
+    >
+      <a
+        href="#admin-main"
+        className="sr-only z-50 rounded-lg bg-brand-navy px-4 py-2 text-sm font-semibold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+      >
+        Skip to content
+      </a>
 
-      {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 lg:hidden">
-        <span className="text-sm font-bold text-navy-950">Tirumalesh Admin</span>
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-label="Open menu"
-          aria-expanded={open}
-          aria-controls="admin-drawer"
-          className="flex size-10 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100"
-        >
-          <Menu className="size-5" />
-        </button>
-      </header>
-      {open && (
-        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Admin menu">
-          <div className="absolute inset-0 bg-slate-900/50" onClick={() => setOpen(false)} />
-          <aside id="admin-drawer" className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-navy-950 shadow-xl">
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label="Close menu"
-              className="absolute right-3 top-4 flex size-9 items-center justify-center rounded-lg text-white hover:bg-white/10"
-            >
-              <X className="size-5" />
-            </button>
-            {nav}
-          </aside>
-        </div>
+      {/* Desktop sidebar */}
+      <aside
+        aria-label="Sidebar"
+        className="fixed inset-y-0 left-0 z-30 hidden w-[var(--admin-sidebar-w)] overflow-hidden border-r border-white/10 transition-[width] duration-200 ease-out motion-reduce:transition-none lg:block"
+      >
+        <Sidebar {...shared} collapsed={collapsed} onToggle={() => setPref(!collapsed)} />
+      </aside>
+
+      {/* Mobile drawer */}
+      {drawer && (
+        <MobileDrawer onClose={() => setDrawer(false)}>
+          <Sidebar {...shared} collapsed={false} onClose={() => setDrawer(false)} />
+        </MobileDrawer>
       )}
 
-      <main id="admin-main" className="lg:pl-60">
-        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</div>
-      </main>
+      <div className="transition-[padding] duration-200 ease-out motion-reduce:transition-none lg:pl-[var(--admin-sidebar-w)]">
+        <Topbar
+          {...shared}
+          ventures={ventures}
+          latestNew={latestNew}
+          menuOpen={drawer}
+          onOpenMenu={() => setDrawer(true)}
+          onOpenPalette={() => setPalette(true)}
+        />
+        <main id="admin-main" tabIndex={-1} className="mx-auto w-full max-w-[1440px] px-4 py-6 focus:outline-none sm:px-6 lg:px-8 lg:py-8">
+          {children}
+        </main>
+      </div>
+
+      {palette && <CommandPalette ventures={ventures} onClose={closePalette} />}
     </div>
+  );
+}
+
+/** Off-canvas drawer on a modal <dialog>: focus is trapped, Esc closes, page scroll is locked. */
+function MobileDrawer({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    const prev = document.activeElement as HTMLElement | null;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    d.showModal();
+    d.querySelector<HTMLElement>("[aria-current=page]")?.focus();
+    const onCancel = (e: Event) => {
+      e.preventDefault();
+      onCloseRef.current();
+    };
+    // Close on desktop resize so the drawer never lingers next to the sidebar.
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const onMq = () => mq.matches && onCloseRef.current();
+    mq.addEventListener("change", onMq);
+    d.addEventListener("cancel", onCancel);
+    return () => {
+      d.removeEventListener("cancel", onCancel);
+      mq.removeEventListener("change", onMq);
+      document.body.style.overflow = overflow;
+      if (d.open) d.close();
+      prev?.focus?.();
+    };
+  }, []);
+
+  return (
+    <dialog
+      ref={ref}
+      id="admin-drawer"
+      aria-label="Admin menu"
+      className="admin-drawer-in fixed inset-y-0 left-0 m-0 h-dvh max-h-dvh w-[288px] max-w-[85vw] border-r border-white/10 bg-sidebar-from p-0 shadow-admin-lift backdrop:bg-brand-navy/40 lg:hidden"
+      onMouseDown={(e) => {
+        if (e.target === ref.current) onCloseRef.current();
+      }}
+    >
+      {children}
+    </dialog>
   );
 }
