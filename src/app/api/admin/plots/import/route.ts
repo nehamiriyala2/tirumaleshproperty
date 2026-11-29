@@ -66,7 +66,8 @@ export async function POST(req: Request) {
       return [];
     }
     seen.add(res.data.plotNumber);
-    return [{ ...res.data, sortOrder: i + 1 }];
+    const phaseName = (r.phase ?? "").trim().slice(0, 80);
+    return [{ ...res.data, phaseName, sortOrder: i + 1 }];
   });
 
   if (errors.length) return NextResponse.json({ ok: false, error: `${errors.length} row(s) have problems. Nothing was imported.`, errors: errors.slice(0, 50) }, { status: 400 });
@@ -80,8 +81,24 @@ export async function POST(req: Request) {
       const existing = new Set(
         (await tx.plot.findMany({ where: { ventureId: venture.id }, select: { plotNumber: true } })).map((p) => p.plotNumber),
       );
-      for (const r of rows) {
-        const data = { ...r, updatedBy: admin.email };
+      // "phase" column → phase id (matched by name, case-insensitive; new names create a phase).
+      const phases = await tx.venturePhase.findMany({ where: { ventureId: venture.id }, select: { id: true, name: true, displayOrder: true } });
+      const phaseId = new Map(phases.map((p) => [p.name.toLowerCase(), p.id]));
+      let phaseOrder = Math.max(0, ...phases.map((p) => p.displayOrder));
+      for (const name of new Set(rows.map((r) => r.phaseName).filter(Boolean))) {
+        if (phaseId.has(name.toLowerCase())) continue;
+        const p = await tx.venturePhase.create({
+          data: { ventureId: venture.id, name, displayOrder: ++phaseOrder, updatedBy: admin.email },
+        });
+        phaseId.set(name.toLowerCase(), p.id);
+      }
+      for (const { phaseName, ...r } of rows) {
+        const data = {
+          ...r,
+          // Empty phase cell: leave an existing plot's phase unchanged.
+          phaseId: phaseName ? phaseId.get(phaseName.toLowerCase())! : undefined,
+          updatedBy: admin.email,
+        };
         if (existing.has(r.plotNumber)) {
           await tx.plot.update({ where: { ventureId_plotNumber: { ventureId: venture.id, plotNumber: r.plotNumber } }, data });
           updated++;

@@ -4,7 +4,7 @@ import { getAdminForApi } from "@/lib/auth/server";
 import { IMAGE_MIME, MAX_UPLOAD_BYTES, PDF_MIME, UploadError } from "@/lib/images";
 import { storageDriverName } from "@/lib/storage";
 import { signDirectUpload } from "@/lib/storage/cloudinary";
-import { folderForTarget, targetWantsPdf } from "@/lib/uploads";
+import { folderForTarget, targetAccepts } from "@/lib/uploads";
 import { uploadTargetSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -32,13 +32,20 @@ export async function POST(req: Request) {
   const { target, fileSize, mimeType } = parsed.data;
 
   if (fileSize > MAX_UPLOAD_BYTES) return NextResponse.json({ ok: false, error: "File is larger than 15 MB." }, { status: 413 });
-  const wantsPdf = targetWantsPdf(target);
-  if (wantsPdf ? mimeType !== PDF_MIME : !(IMAGE_MIME as readonly string[]).includes(mimeType)) {
-    return NextResponse.json(
-      { ok: false, error: wantsPdf ? "Only PDF files are allowed here." : "Only JPG, PNG, WebP or AVIF images are allowed." },
-      { status: 415 },
-    );
+  const accepts = targetAccepts(target);
+  const isPdf = mimeType === PDF_MIME;
+  const isImage = (IMAGE_MIME as readonly string[]).includes(mimeType);
+  const allowed = accepts === "pdf" ? isPdf : accepts === "image" ? isImage : isPdf || isImage;
+  if (!allowed) {
+    const msg =
+      accepts === "pdf"
+        ? "Only PDF files are allowed here."
+        : accepts === "image"
+          ? "Only JPG, PNG, WebP or AVIF images are allowed."
+          : "Upload a PDF or a JPG, PNG, WebP or AVIF image.";
+    return NextResponse.json({ ok: false, error: msg }, { status: 415 });
   }
+  const wantsPdf = isPdf;
 
   if (storageDriverName() === "local") return NextResponse.json({ ok: true, mode: "server" });
 

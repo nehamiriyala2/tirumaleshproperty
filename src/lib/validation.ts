@@ -91,6 +91,23 @@ export const ventureSchema = z.object({
   developerName: optText(160),
   marketedBy: optText(160),
   mapLink: optUrl,
+  /** Google Maps "Embed a map" URL, or the whole <iframe> code (the src is extracted). */
+  mapEmbedUrl: z
+    .string()
+    .trim()
+    .max(4000)
+    .optional()
+    .nullable()
+    .transform((v) => {
+      if (!v) return null;
+      const src = v.match(/src=["']([^"']+)["']/i)?.[1] ?? v;
+      return src.replace(/&amp;/g, "&");
+    })
+    .refine(
+      (v) => v === null || /^https:\/\/(www\.)?google\.[a-z.]+\/maps\/embed\?/i.test(v),
+      'Paste the Google Maps "Embed a map" link (starts with https://www.google.com/maps/embed?)',
+    ),
+  locationText: optText(3000),
   latitude: optNumber({ min: -90, max: 90 }),
   longitude: optNumber({ min: -180, max: 180 }),
   highlights: z.array(z.string().trim().max(300)).max(50).default([]).transform((a) => a.filter(Boolean)),
@@ -116,6 +133,7 @@ export const plotSchema = z.object({
   status: z.enum(PLOT_STATUSES).default("AVAILABLE"),
   isCorner: z.coerce.boolean().default(false),
   notes: optText(500),
+  phaseId: z.coerce.number().int().positive().optional().nullable().or(z.literal("").transform(() => null)),
 });
 export type PlotInput = z.input<typeof plotSchema>;
 export type PlotData = z.output<typeof plotSchema>;
@@ -123,6 +141,7 @@ export type PlotData = z.output<typeof plotSchema>;
 /** Column headers for CSV import/export. */
 export const PLOT_CSV_COLUMNS = [
   "plot_number",
+  "phase",
   "size_sq_yd",
   "size_sq_ft",
   "facing",
@@ -166,6 +185,10 @@ export const uploadTargetSchema = z.discriminatedUnion("kind", [
     title: z.string().trim().max(200).optional(),
   }),
   z.object({ kind: z.literal("location"), locationId: z.coerce.number().int().positive() }),
+  /** Venture brochure — image or PDF. */
+  z.object({ kind: z.literal("brochure"), ventureId: z.coerce.number().int().positive() }),
+  /** Layout image of a phase (used for the hotspot map). */
+  z.object({ kind: z.literal("phase-layout"), phaseId: z.coerce.number().int().positive() }),
   z.object({ kind: z.literal("hero") }),
   z.object({ kind: z.literal("logo") }),
 ]);
@@ -194,6 +217,16 @@ export const enquirySchema = z.object({
   plot: z.string().trim().max(40, "Plot number is too long").optional().default(""),
   message: z.string().trim().max(1000, "Message is too long").optional().default(""),
   kind: z.enum(["enquiry", "callback"]).default("enquiry"),
+  /** "enquiry" (forms) or "brochure" (brochure download lead). */
+  source: z.enum(["enquiry", "brochure", "callback"]).default("enquiry"),
+  /** Preferred site-visit date, YYYY-MM-DD, today or later. */
+  visitDate: z
+    .string()
+    .trim()
+    .optional()
+    .default("")
+    .refine((v) => !v || (/^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v))), "Choose a valid date")
+    .refine((v) => !v || v >= new Date(Date.now() - 864e5).toISOString().slice(0, 10), "Choose today or a later date"),
   sourcePath: z.string().trim().max(300).optional().default(""),
   /** Honeypot — must stay empty. */
   website: z.string().max(0, "Invalid submission").optional().default(""),
@@ -206,6 +239,15 @@ export const enquiryUpdateSchema = z.object({
 });
 
 /* ---------------------------------------------------------------- settings */
+
+const hexColor = (fallback: string) =>
+  z
+    .string()
+    .trim()
+    .optional()
+    .nullable()
+    .transform((v) => v || fallback)
+    .refine((v) => /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(v), "Use a hex colour like #F97316");
 
 export const settingsSchema = z.object({
   companyName: z.string().trim().min(2).max(160),
@@ -238,7 +280,52 @@ export const settingsSchema = z.object({
   statTuda: optNumber({ min: 0, max: 100000, int: true }),
   statHappyBuyers: optNumber({ min: 0, max: 10000000, int: true }),
   aboutText: optText(10000),
+  colorAvailable: hexColor("#F97316"),
+  colorBooked: hexColor("#2563EB"),
+  colorSold: hexColor("#DC2626"),
+  colorHold: hexColor("#6B7280"),
 });
+
+/* ---------------------------------------------------------------- venture microsite lists */
+
+export const statsSchema = z
+  .array(z.object({ label: z.string().trim().min(1, "Enter a label").max(80), value: z.string().trim().max(40) }))
+  .max(12)
+  .transform((rows) => rows.filter((r) => r.value !== ""));
+
+export const WHY_ICON_KEYS = ["route", "trees", "trending-up", "shield", "school", "building", "landmark", "plane", "train", "home", "sparkles", "indian-rupee"] as const;
+
+export const whyCardsSchema = z
+  .array(
+    z.object({
+      title: z.string().trim().min(1, "Enter a title").max(120),
+      text: optText(1000),
+      icon: z.enum(WHY_ICON_KEYS).default("sparkles"),
+    }),
+  )
+  .max(6);
+
+export const nearbySchema = z
+  .array(z.object({ label: z.string().trim().min(1, "Enter a place").max(200), distanceText: optText(60) }))
+  .max(40);
+
+export const phaseNameSchema = z.string().trim().min(1, "Enter a name").max(80);
+
+const pct = z.number().min(0).max(100);
+export const hotspotSchema = z.discriminatedUnion("shape", [
+  z.object({
+    shape: z.literal("RECT"),
+    plotNumber: z.string().trim().min(1).max(32),
+    coords: z.object({ x: pct, y: pct, w: z.number().min(0.05).max(100), h: z.number().min(0.05).max(100) }),
+  }),
+  z.object({
+    shape: z.literal("POLYGON"),
+    plotNumber: z.string().trim().min(1).max(32),
+    coords: z.object({ points: z.array(z.tuple([pct, pct])).min(3).max(64) }),
+  }),
+]);
+export const hotspotsSchema = z.array(hotspotSchema).max(3000);
+export type HotspotInput = z.infer<typeof hotspotSchema>;
 
 /** First error message per field, for forms. */
 export function fieldErrors(err: z.ZodError): Record<string, string> {

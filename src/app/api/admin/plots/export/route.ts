@@ -11,7 +11,7 @@ export async function GET(req: Request) {
   if (!(await getAdminForApi(req))) return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   const ventureId = Number(new URL(req.url).searchParams.get("ventureId"));
   const v = Number.isInteger(ventureId)
-    ? await prisma.venture.findUnique({ where: { id: ventureId }, include: { plots: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }] } } })
+    ? await prisma.venture.findUnique({ where: { id: ventureId }, include: { plots: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }], include: { phase: { select: { name: true } } } } } })
     : null;
   if (!v) return NextResponse.json({ ok: false, error: "Venture not found" }, { status: 404 });
   const s = (d: unknown) => (d == null ? "" : String(d));
@@ -21,6 +21,7 @@ export async function GET(req: Request) {
       [...PLOT_CSV_COLUMNS],
       ...v.plots.map((p) => [
         p.plotNumber,
+        p.phase?.name ?? "",
         s(p.sizeSqYd),
         s(p.sizeSqFt),
         p.facing,

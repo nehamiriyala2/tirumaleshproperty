@@ -17,7 +17,7 @@ export async function GET(req: Request) {
   return csvResponse(
     `enquiries-${date}.csv`,
     toCsv([
-      ["id", "received_at", "name", "phone", "venture", "plot", "message", "type", "status", "notes", "page", "updated_by"],
+      ["id", "received_at", "name", "phone", "venture", "plot", "visit_date", "message", "source", "type", "status", "notes", "page", "updated_by"],
       ...rows.map((e) => [
         e.id,
         e.createdAt.toISOString(),
@@ -25,7 +25,9 @@ export async function GET(req: Request) {
         e.phone,
         e.ventureName,
         e.plotInterested,
+        e.visitDate ? e.visitDate.toISOString().slice(0, 10) : "",
         e.message,
+        e.source,
         e.kind,
         e.status,
         e.notes,

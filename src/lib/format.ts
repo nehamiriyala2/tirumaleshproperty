@@ -41,11 +41,47 @@ export const ENQUIRY_STATUSES = ["NEW", "CONTACTED", "CLOSED"] as const;
 export type EnquiryStatusKey = (typeof ENQUIRY_STATUSES)[number];
 
 /** Tailwind classes for colour-coded plot status chips (AA contrast on white). */
-export const PLOT_STATUS_STYLE: Record<PlotStatusKey, { chip: string; dot: string }> = {
-  AVAILABLE: { chip: "bg-emerald-50 text-emerald-800 ring-emerald-600/25", dot: "bg-emerald-500" },
-  BOOKED: { chip: "bg-amber-50 text-amber-900 ring-amber-600/30", dot: "bg-amber-500" },
-  SOLD: { chip: "bg-rose-50 text-rose-800 ring-rose-600/25", dot: "bg-rose-500" },
-  HOLD: { chip: "bg-slate-100 text-slate-700 ring-slate-500/25", dot: "bg-slate-400" },
+/**
+ * Plot status colour tokens. The colours are CSS variables (--plot-available etc.) defined in
+ * globals.css with the defaults below and overridden from Site Settings at runtime
+ * (see statusColorCss in src/lib/status-colors.ts). `-fg` is the readable text colour on top
+ * (dark on orange, white on blue/red/grey) so chips meet AA contrast.
+ */
+export const DEFAULT_STATUS_COLORS: Record<PlotStatusKey, string> = {
+  AVAILABLE: "#F97316",
+  BOOKED: "#2563EB",
+  SOLD: "#DC2626",
+  HOLD: "#6B7280",
+};
+
+export const PLOT_STATUS_VAR: Record<PlotStatusKey, string> = {
+  AVAILABLE: "--plot-available",
+  BOOKED: "--plot-booked",
+  SOLD: "--plot-sold",
+  HOLD: "--plot-hold",
+};
+
+export const PLOT_STATUS_STYLE: Record<PlotStatusKey, { chip: string; dot: string; fill: string }> = {
+  AVAILABLE: {
+    chip: "bg-[var(--plot-available)] text-[var(--plot-available-fg)] ring-black/10",
+    dot: "bg-[var(--plot-available)]",
+    fill: "var(--plot-available)",
+  },
+  BOOKED: {
+    chip: "bg-[var(--plot-booked)] text-[var(--plot-booked-fg)] ring-black/10",
+    dot: "bg-[var(--plot-booked)]",
+    fill: "var(--plot-booked)",
+  },
+  SOLD: {
+    chip: "bg-[var(--plot-sold)] text-[var(--plot-sold-fg)] ring-black/10",
+    dot: "bg-[var(--plot-sold)]",
+    fill: "var(--plot-sold)",
+  },
+  HOLD: {
+    chip: "bg-[var(--plot-hold)] text-[var(--plot-hold-fg)] ring-black/10",
+    dot: "bg-[var(--plot-hold)]",
+    fill: "var(--plot-hold)",
+  },
 };
 
 const inr = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });

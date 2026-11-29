@@ -12,9 +12,9 @@ export async function GET(req: Request) {
     "plots-template.csv",
     toCsv([
       [...PLOT_CSV_COLUMNS],
-      ["1", "200", "1800", "East", "30 x 60 ft", "", "", "AVAILABLE", "no", ""],
-      ["2", "166.67", "1500", "West", "30 x 50 ft", "₹65,000 per ankanam", "", "BOOKED", "yes", "Corner plot"],
-      ["3A", "", "", "North", "", "", "", "SOLD", "", ""],
+      ["1", "Phase 1", "200", "1800", "East", "30 x 60 ft", "", "", "AVAILABLE", "no", ""],
+      ["2", "Phase 1", "166.67", "1500", "West", "30 x 50 ft", "₹65,000 per ankanam", "", "BOOKED", "yes", "Corner plot"],
+      ["3A", "Phase 2", "", "", "North", "", "", "", "SOLD", "", ""],
     ]),
   );
 }

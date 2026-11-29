@@ -22,17 +22,27 @@ export type ImageAsset = {
 export type FileAsset = { kind: "file"; url: string; bytes: number; mimeType: string; keys: string[] };
 export type Asset = ImageAsset | FileAsset;
 
-/** Documents take PDFs; everything else takes images. */
-export const targetWantsPdf = (t: UploadTarget) => t.kind === "document";
+/** What a target accepts: documents take PDFs, brochures take an image or a PDF, the rest images. */
+export function targetAccepts(t: UploadTarget): "image" | "pdf" | "either" {
+  if (t.kind === "document") return "pdf";
+  if (t.kind === "brochure") return "either";
+  return "image";
+}
 
 /** Storage folder for a target — venture uploads go to uploads/<ventureSlug>/. */
 export async function folderForTarget(t: UploadTarget): Promise<string> {
   switch (t.kind) {
     case "venture-image":
-    case "document": {
+    case "document":
+    case "brochure": {
       const v = await prisma.venture.findUnique({ where: { id: t.ventureId }, select: { slug: true } });
       if (!v) throw new UploadError("Venture not found.");
       return safeSegment(v.slug, "venture");
+    }
+    case "phase-layout": {
+      const p = await prisma.venturePhase.findUnique({ where: { id: t.phaseId }, select: { venture: { select: { slug: true } } } });
+      if (!p) throw new UploadError("Phase not found.");
+      return safeSegment(p.venture.slug, "venture");
     }
     case "gallery":
       return "gallery";
@@ -165,6 +175,48 @@ export async function persistUpload(t: UploadTarget, asset: Asset, admin: AdminU
           },
         });
         revalidateLocations();
+        await removeStoredFiles(oldKeys);
+        return row;
+      }
+
+      case "brochure": {
+        const v = await prisma.venture.findUnique({ where: { id: t.ventureId }, select: { id: true, slug: true, brochureStorageKeys: true } });
+        if (!v) throw new UploadError("Venture not found.");
+        oldKeys = v.brochureStorageKeys;
+        const row = await prisma.venture.update({
+          where: { id: v.id },
+          data: {
+            brochureUrl: asset.url,
+            brochureMime: asset.mimeType,
+            brochurePreviewUrl: asset.kind === "image" ? asset.urlLarge : null,
+            brochureStorageKeys: asset.keys,
+            updatedBy: by,
+          },
+          select: { id: true, brochureUrl: true, brochureMime: true, brochurePreviewUrl: true },
+        });
+        revalidateVentures(v.slug);
+        await removeStoredFiles(oldKeys);
+        return row;
+      }
+
+      case "phase-layout": {
+        if (asset.kind !== "image") throw new UploadError("Please upload an image.");
+        const p = await prisma.venturePhase.findUnique({ where: { id: t.phaseId }, include: { venture: { select: { slug: true } } } });
+        if (!p) throw new UploadError("Phase not found.");
+        oldKeys = p.storageKeys;
+        const row = await prisma.venturePhase.update({
+          where: { id: p.id },
+          data: {
+            layoutImageUrl: asset.url,
+            layoutImageLarge: asset.urlLarge,
+            layoutImageWidth: asset.width,
+            layoutImageHeight: asset.height,
+            storageKeys: asset.keys,
+            updatedBy: by,
+          },
+        });
+        await prisma.venture.update({ where: { id: p.ventureId }, data: { updatedBy: by } });
+        revalidateVentures(p.venture.slug);
         await removeStoredFiles(oldKeys);
         return row;
       }

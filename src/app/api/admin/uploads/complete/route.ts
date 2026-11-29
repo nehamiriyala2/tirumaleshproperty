@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getAdminForApi } from "@/lib/auth/server";
 import { MAX_UPLOAD_BYTES, PDF_MIME, UploadError, VARIANTS } from "@/lib/images";
 import { cloudinaryFolder, cloudinaryVariant, destroyResource, fetchResource } from "@/lib/storage/cloudinary";
-import { folderForTarget, persistUpload, targetWantsPdf, type Asset } from "@/lib/uploads";
+import { folderForTarget, persistUpload, targetAccepts, type Asset } from "@/lib/uploads";
 import { uploadTargetSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -38,7 +38,10 @@ export async function POST(req: Request) {
   try {
     const folder = cloudinaryFolder(await folderForTarget(target));
     if (!publicId.startsWith(`${folder}/`)) return NextResponse.json({ ok: false, error: "Unexpected upload location." }, { status: 400 });
-    if ((resourceType === "raw") !== targetWantsPdf(target)) return reject("Wrong file type for this upload.");
+    const accepts = targetAccepts(target);
+    if ((accepts === "pdf" && resourceType !== "raw") || (accepts === "image" && resourceType !== "image")) {
+      return reject("Wrong file type for this upload.");
+    }
 
     const r = await fetchResource(publicId, resourceType);
     if (r.bytes > MAX_UPLOAD_BYTES) return reject("File is larger than 15 MB.", 413);

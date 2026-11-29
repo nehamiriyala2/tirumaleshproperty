@@ -12,7 +12,8 @@ import type {
   VentureCardDTO,
   VentureDetailDTO,
 } from "@/lib/types";
-import type { GalleryTypeKey } from "@/lib/format";
+import { DEFAULT_STATUS_COLORS, type GalleryTypeKey } from "@/lib/format";
+import type { HotspotCoords } from "@/lib/types";
 
 /**
  * Public, read-only queries. Only PUBLISHED ventures (and published gallery/location rows)
@@ -115,6 +116,12 @@ export const getSettings = unstable_cache(
         happyBuyers: s?.statHappyBuyers ?? null,
       },
       aboutText: s?.aboutText ?? null,
+      statusColors: {
+        AVAILABLE: s?.colorAvailable || DEFAULT_STATUS_COLORS.AVAILABLE,
+        BOOKED: s?.colorBooked || DEFAULT_STATUS_COLORS.BOOKED,
+        SOLD: s?.colorSold || DEFAULT_STATUS_COLORS.SOLD,
+        HOLD: s?.colorHold || DEFAULT_STATUS_COLORS.HOLD,
+      },
     };
   },
   ["settings"],
@@ -176,6 +183,13 @@ export const getVentureBySlug = unstable_cache(
         amenities: { include: { amenity: true }, orderBy: { amenity: { sortOrder: "asc" } } },
         plots: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }] },
         documents: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }] },
+        stats: { orderBy: [{ displayOrder: "asc" }, { id: "asc" }] },
+        whyCards: { orderBy: [{ displayOrder: "asc" }, { id: "asc" }] },
+        nearby: { orderBy: [{ displayOrder: "asc" }, { id: "asc" }] },
+        phases: {
+          orderBy: [{ displayOrder: "asc" }, { id: "asc" }],
+          include: { hotspots: { orderBy: { id: "asc" } } },
+        },
       },
     });
     if (!v) return null;
@@ -231,9 +245,41 @@ export const getVentureBySlug = unstable_cache(
         priceValue: num(p.priceValue),
         status: p.status,
         isCorner: p.isCorner,
+        phaseId: p.phaseId,
       })),
       documents: v.documents.map((d) => ({ id: d.id, title: d.title, type: d.type, url: d.url, bytes: d.bytes })),
       updatedAt: v.updatedAt.toISOString(),
+      mapEmbedUrl: v.mapEmbedUrl,
+      locationText: v.locationText,
+      brochure: v.brochureUrl
+        ? {
+            url: v.brochureUrl,
+            mime: v.brochureMime,
+            preview: v.brochurePreviewUrl,
+            isPdf: v.brochureMime === "application/pdf" || /\.pdf($|\?)/i.test(v.brochureUrl),
+          }
+        : null,
+      stats: v.stats.filter((s) => s.value.trim()).map((s) => ({ label: s.label, value: s.value })),
+      whyCards: v.whyCards.map((c) => ({ title: c.title, text: c.text, icon: c.icon })),
+      nearby: v.nearby.map((n) => ({ label: n.label, distanceText: n.distanceText })),
+      phases: v.phases.map((ph) => ({
+        id: ph.id,
+        name: ph.name,
+        image: ph.layoutImageUrl
+          ? {
+              src: ph.layoutImageUrl,
+              display: ph.layoutImageLarge ?? ph.layoutImageUrl,
+              width: ph.layoutImageWidth ?? 1600,
+              height: ph.layoutImageHeight ?? 1200,
+            }
+          : null,
+        hotspots: ph.hotspots.map((h) => ({
+          id: h.id,
+          plotId: h.plotId,
+          shape: h.shapeType,
+          coords: h.coords as HotspotCoords,
+        })),
+      })),
     };
   },
   ["venture-by-slug"],

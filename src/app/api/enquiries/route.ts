@@ -44,6 +44,8 @@ export async function POST(req: Request) {
         plotInterested: e.plot || null,
         message: e.message || null,
         kind: e.kind,
+        source: e.source,
+        visitDate: e.visitDate ? new Date(`${e.visitDate}T00:00:00Z`) : null,
         sourcePath: e.sourcePath || null,
       },
     });

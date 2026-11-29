@@ -6,6 +6,10 @@ import { PLOT_STATUSES, type PlotStatusKey } from "@/lib/format";
 import { revalidateVentures } from "@/lib/revalidate";
 import { fieldErrors, plotSchema, type ActionResult, type PlotInput } from "@/lib/validation";
 
+async function phaseOk(ventureId: number, phaseId: number | null | undefined) {
+  return !phaseId || (await prisma.venturePhase.count({ where: { id: phaseId, ventureId } })) > 0;
+}
+
 async function touch(ventureId: number, by: string) {
   const v = await prisma.venture.update({ where: { id: ventureId }, data: { updatedBy: by }, select: { slug: true } });
   revalidateVentures(v.slug);
@@ -15,6 +19,7 @@ export async function createPlot(ventureId: number, input: PlotInput): Promise<A
   const admin = await requireAdmin();
   const parsed = plotSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Please fix the highlighted fields.", fieldErrors: fieldErrors(parsed.error) };
+  if (!(await phaseOk(ventureId, parsed.data.phaseId))) return { ok: false, error: "Choose a phase of this venture.", fieldErrors: { phaseId: "Invalid phase" } };
   const exists = await prisma.plot.findUnique({ where: { ventureId_plotNumber: { ventureId, plotNumber: parsed.data.plotNumber } } });
   if (exists) return { ok: false, error: "This plot number already exists.", fieldErrors: { plotNumber: "Already exists in this venture" } };
   const max = await prisma.plot.aggregate({ where: { ventureId }, _max: { sortOrder: true } });
@@ -31,6 +36,7 @@ export async function updatePlot(id: number, input: PlotInput): Promise<ActionRe
   if (!parsed.success) return { ok: false, error: "Please fix the highlighted fields.", fieldErrors: fieldErrors(parsed.error) };
   const old = await prisma.plot.findUnique({ where: { id } });
   if (!old) return { ok: false, error: "Plot not found." };
+  if (!(await phaseOk(old.ventureId, parsed.data.phaseId))) return { ok: false, error: "Choose a phase of this venture.", fieldErrors: { phaseId: "Invalid phase" } };
   if (parsed.data.plotNumber !== old.plotNumber) {
     const clash = await prisma.plot.findUnique({ where: { ventureId_plotNumber: { ventureId: old.ventureId, plotNumber: parsed.data.plotNumber } } });
     if (clash) return { ok: false, error: "This plot number already exists.", fieldErrors: { plotNumber: "Already exists in this venture" } };

@@ -38,6 +38,8 @@ export type SettingsDTO = {
   logo: { src: string; width: number; height: number };
   stats: { ventures: number | null; locations: number | null; tuda: number | null; happyBuyers: number | null };
   aboutText: string | null;
+  /** Plot status colours (hex) from Site Settings. */
+  statusColors: Record<PlotStatusKey, string>;
 };
 
 export type PlotCounts = Record<PlotStatusKey, number> & { total: number };
@@ -69,7 +71,31 @@ export type PlotDTO = {
   priceValue: number | null;
   status: PlotStatusKey;
   isCorner: boolean;
+  phaseId: number | null;
 };
+
+/** Hotspot coordinates are percentages (0–100) of the layout image width/height. */
+export type HotspotCoords = { x: number; y: number; w: number; h: number } | { points: [number, number][] };
+
+export type HotspotDTO = {
+  id: number;
+  plotId: number;
+  shape: "RECT" | "POLYGON";
+  coords: HotspotCoords;
+};
+
+export type PhaseDTO = {
+  id: number;
+  name: string;
+  /** Layout image: `src` is the full-resolution original, `display` the large variant. */
+  image: { src: string; display: string; width: number; height: number } | null;
+  hotspots: HotspotDTO[];
+};
+
+export type VentureStatDTO = { label: string; value: string };
+export type WhyCardDTO = { title: string; text: string | null; icon: string };
+export type NearbyDTO = { label: string; distanceText: string | null };
+export type BrochureDTO = { url: string; mime: string | null; preview: string | null; isPdf: boolean };
 
 export type DocumentDTO = {
   id: number;
@@ -101,6 +127,15 @@ export type VentureDetailDTO = VentureCardDTO & {
   plots: PlotDTO[];
   documents: DocumentDTO[];
   updatedAt: string;
+  /* Microsite sections */
+  mapEmbedUrl: string | null;
+  locationText: string | null;
+  brochure: BrochureDTO | null;
+  stats: VentureStatDTO[];
+  whyCards: WhyCardDTO[];
+  nearby: NearbyDTO[];
+  /** Ordered phases/blocks; plots link to them by phaseId. */
+  phases: PhaseDTO[];
 };
 
 export type LocationDTO = {

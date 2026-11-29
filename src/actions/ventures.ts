@@ -8,6 +8,13 @@ import { revalidateVentures } from "@/lib/revalidate";
 import { removeStoredFiles } from "@/lib/storage";
 import { fieldErrors, ventureSchema, type ActionResult, type VentureInput } from "@/lib/validation";
 
+/** Default "Why invest" cards for a new venture (editable afterwards). */
+const DEFAULT_WHY_CARDS = [
+  { title: "Prime Connectivity", icon: "route", text: "Well connected to highways, Tirupati and the region's key landmarks, so daily travel stays easy." },
+  { title: "Green & Peaceful Living", icon: "trees", text: "Planned layouts with wide roads, parks and avenue plantation for a calm, healthy neighbourhood." },
+  { title: "Excellent Investment Value", icon: "trending-up", text: "Land in a fast-growing corridor around Tirupati — a sound long-term investment for your family." },
+];
+
 async function uniqueSlug(base: string, exceptId?: number): Promise<string> {
   const root = slugify(base);
   for (let n = 1; n < 500; n++) {
@@ -37,6 +44,8 @@ function toData(d: ReturnType<typeof ventureSchema.parse>) {
     developerName: d.developerName,
     marketedBy: d.marketedBy,
     mapLink: d.mapLink,
+    mapEmbedUrl: d.mapEmbedUrl,
+    locationText: d.locationText,
     latitude: d.latitude ?? fromLink?.lat ?? null,
     longitude: d.longitude ?? fromLink?.lng ?? null,
     highlights: d.highlights,
@@ -61,6 +70,7 @@ export async function createVenture(input: VentureInput): Promise<ActionResult<{
       displayOrder: (max._max.displayOrder ?? 0) + 1,
       updatedBy: admin.email,
       amenities: { create: d.amenityIds.map((amenityId) => ({ amenityId })) },
+      whyCards: { create: DEFAULT_WHY_CARDS.map((c, i) => ({ ...c, displayOrder: i + 1, updatedBy: admin.email })) },
     },
   });
   revalidateVentures(v.slug);
@@ -125,15 +135,31 @@ export async function deleteVenture(id: number): Promise<ActionResult> {
 /** Copies the venture's details, amenities and plots (not uploaded files) into a new draft. */
 export async function duplicateVenture(id: number): Promise<ActionResult<{ id: number }>> {
   const admin = await requireAdmin();
-  const v = await prisma.venture.findUnique({ where: { id }, include: { amenities: true, plots: true } });
+  const v = await prisma.venture.findUnique({
+    where: { id },
+    include: { amenities: true, plots: true, stats: true, whyCards: true, nearby: true },
+  });
   if (!v) return { ok: false, error: "Venture not found." };
   const max = await prisma.venture.aggregate({ _max: { displayOrder: true } });
-  const { id: _id, createdAt: _c, updatedAt: _u, amenities, plots, ...rest } = v;
+  const { id: _id, createdAt: _c, updatedAt: _u, amenities, plots, stats, whyCards, nearby, ...rest } = v;
   void _id; void _c; void _u;
+  const strip = <T extends { id: number; ventureId: number; updatedAt: Date }>(r: T) => {
+    const { id: _a, ventureId: _b, updatedAt: _d, ...x } = r;
+    void _a; void _b; void _d;
+    return { ...x, updatedBy: admin.email };
+  };
   const copy = await prisma.venture.create({
     data: {
       ...rest,
       highlights: rest.highlights ?? Prisma.JsonNull,
+      // Uploaded files are not shared between copies (deleting one would delete the other's file).
+      brochureUrl: null,
+      brochureMime: null,
+      brochurePreviewUrl: null,
+      brochureStorageKeys: Prisma.JsonNull,
+      stats: { create: stats.map(strip) },
+      whyCards: { create: whyCards.map(strip) },
+      nearby: { create: nearby.map(strip) },
       name: `${v.name} (copy)`,
       slug: await uniqueSlug(`${v.slug}-copy`),
       status: "DRAFT",

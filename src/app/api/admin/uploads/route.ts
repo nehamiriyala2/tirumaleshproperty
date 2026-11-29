@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getAdminForApi } from "@/lib/auth/server";
 import { MAX_UPLOAD_BYTES, PDF_MIME, UploadError, assertPdf, processImage } from "@/lib/images";
 import { getStorage, uniqueStem } from "@/lib/storage";
-import { folderForTarget, persistUpload, targetWantsPdf, type Asset } from "@/lib/uploads";
+import { folderForTarget, persistUpload, targetAccepts, type Asset } from "@/lib/uploads";
 import { uploadTargetSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -40,7 +40,9 @@ export async function POST(req: Request) {
     const stem = uniqueStem(file.name);
     let asset: Asset;
 
-    if (targetWantsPdf(target.data)) {
+    const accepts = targetAccepts(target.data);
+    const isPdf = body.subarray(0, 5).toString("latin1") === "%PDF-";
+    if (accepts === "pdf" || (accepts === "either" && isPdf)) {
       assertPdf(body);
       const f = await storage.put({ folder, filename: `${stem}.pdf`, body, contentType: PDF_MIME });
       written.push(f.key);
