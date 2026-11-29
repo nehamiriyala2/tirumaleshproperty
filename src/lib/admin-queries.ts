@@ -560,3 +560,317 @@ export async function getStatusColors() {
     HOLD: st?.colorHold ?? DEFAULT_STATUS_COLORS.HOLD,
   };
 }
+
+/* ---------------------------------------------------------------- shell (sidebar / top bar / palette) */
+
+export type ShellEnquiry = { id: number; name: string; phone: string; ventureName: string | null; createdAt: string };
+export type ShellVenture = { id: number; name: string; location: string | null; status: "DRAFT" | "PUBLISHED" };
+export type ShellLogo = { src: string; width: number; height: number; custom: boolean };
+
+/** Everything the admin layout needs: logo, new-enquiry badge + bell, venture list for the command palette. */
+export async function getShellData() {
+  const [st, newCount, latestNew, ventures] = await Promise.all([
+    prisma.siteSetting.findUnique({ where: { id: 1 }, select: { companyName: true, logoUrl: true, logoWidth: true, logoHeight: true } }),
+    prisma.enquiry.count({ where: { status: "NEW" } }),
+    prisma.enquiry.findMany({
+      where: { status: "NEW" },
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      select: { id: true, name: true, phone: true, ventureName: true, createdAt: true },
+    }),
+    prisma.venture.findMany({
+      orderBy: [{ displayOrder: "asc" }, { id: "asc" }],
+      select: { id: true, name: true, location: true, status: true },
+    }),
+  ]);
+  const logo: ShellLogo = st?.logoUrl
+    ? { src: st.logoUrl, width: st.logoWidth ?? 1204, height: st.logoHeight ?? 751, custom: true }
+    : { src: "/images/logo.png", width: 1204, height: 751, custom: false };
+  return {
+    companyName: st?.companyName || "Tirumalesh Developers",
+    logo,
+    newEnquiries: newCount,
+    latestNew: latestNew.map((e): ShellEnquiry => ({ ...e, createdAt: e.createdAt.toISOString() })),
+    ventures: ventures as ShellVenture[],
+  };
+}
+
+/* ---------------------------------------------------------------- dashboard (redesign) */
+
+const DAY = 24 * 60 * 60 * 1000;
+
+export async function getDashboardStats() {
+  const now = new Date();
+  const weekAgo = new Date(now.getTime() - 7 * DAY);
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const [published, drafts, plotRows, newEnquiries, totalEnquiries, withVisit, visitsThisWeek, upcomingVisits, thisMonth] =
+    await Promise.all([
+      prisma.venture.count({ where: { status: "PUBLISHED" } }),
+      prisma.venture.count({ where: { status: "DRAFT" } }),
+      prisma.plot.groupBy({ by: ["status"], _count: { _all: true } }),
+      prisma.enquiry.count({ where: { status: "NEW" } }),
+      prisma.enquiry.count(),
+      prisma.enquiry.count({ where: { visitDate: { not: null } } }),
+      prisma.enquiry.count({ where: { visitDate: { not: null }, createdAt: { gte: weekAgo } } }),
+      prisma.enquiry.count({ where: { visitDate: { gte: today } } }),
+      prisma.enquiry.count({ where: { createdAt: { gte: monthStart } } }),
+    ]);
+  const plots = emptySummary();
+  for (const r of plotRows) {
+    plots[r.status] = r._count._all;
+    plots.total += r._count._all;
+  }
+  return {
+    ventures: { published, drafts, total: published + drafts },
+    plots,
+    enquiries: { new: newEnquiries, total: totalEnquiries, thisMonth },
+    /** null when no enquiry has ever carried a visit date (the card then shows "this month" instead). */
+    visits: withVisit > 0 ? { thisWeek: visitsThisWeek, upcoming: upcomingVisits } : null,
+  };
+}
+
+export async function getLatestEnquiries(take = 5): Promise<EnquiryRow[]> {
+  const rows = await prisma.enquiry.findMany({ orderBy: { createdAt: "desc" }, take });
+  return rows.map(toEnquiryRow);
+}
+
+/** Enquiries per day for the last `days` days (oldest first), bucketed in server local time. */
+export async function getEnquiryTrend(days = 30): Promise<{ date: string; count: number }[]> {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1));
+  const rows = await prisma.enquiry.findMany({ where: { createdAt: { gte: start } }, select: { createdAt: true } });
+  const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const buckets = new Map<string, number>();
+  for (let i = 0; i < days; i++) buckets.set(key(new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)), 0);
+  for (const r of rows) {
+    const k = key(r.createdAt);
+    if (buckets.has(k)) buckets.set(k, buckets.get(k)! + 1);
+  }
+  return Array.from(buckets, ([date, count]) => ({ date, count }));
+}
+
+export type ChecklistItem = {
+  key: string;
+  label: string;
+  done: boolean;
+  /** What is missing, e.g. "3 ventures: A, B, C". */
+  detail?: string;
+  action?: { label: string; href: string };
+};
+
+/** Data-driven setup checklist for the dashboard. */
+export async function getSetupChecklist(): Promise<ChecklistItem[]> {
+  const order = [{ displayOrder: "asc" as const }, { id: "asc" as const }];
+  const [ventureCount, noCover, noPlots, noBrochure, st] = await Promise.all([
+    prisma.venture.count(),
+    prisma.venture.findMany({ where: { status: "PUBLISHED", images: { none: { type: "COVER" } } }, orderBy: order, select: { id: true, name: true } }),
+    prisma.venture.findMany({ where: { plots: { none: {} } }, orderBy: order, select: { id: true, name: true } }),
+    prisma.venture.findMany({
+      where: { brochureUrl: null, documents: { none: { type: "BROCHURE" } } },
+      orderBy: order,
+      select: { id: true, name: true },
+    }),
+    prisma.siteSetting.findUnique({ where: { id: 1 }, select: { whatsapp: true } }),
+  ]);
+  const names = (vs: { name: string }[]) =>
+    `${vs.length} venture${vs.length === 1 ? "" : "s"}: ${vs.slice(0, 3).map((v) => v.name).join(", ")}${vs.length > 3 ? ` +${vs.length - 3} more` : ""}`;
+  const whatsapp = !!st?.whatsapp?.trim();
+  const items: ChecklistItem[] = [];
+  if (ventureCount === 0) {
+    items.push({ key: "venture", label: "Add your first venture", done: false, action: { label: "Add venture", href: "/admin/ventures/new" } });
+  }
+  items.push(
+    {
+      key: "cover",
+      label: "Upload a cover image for every published venture",
+      done: noCover.length === 0,
+      detail: noCover.length ? names(noCover) : undefined,
+      action: noCover[0] ? { label: "Upload cover", href: `/admin/ventures/${noCover[0].id}?tab=gallery` } : undefined,
+    },
+    {
+      key: "plots",
+      label: "Add plots to each venture",
+      done: ventureCount > 0 && noPlots.length === 0,
+      detail: noPlots.length ? names(noPlots) : undefined,
+      action: noPlots[0] ? { label: "Add plots", href: `/admin/ventures/${noPlots[0].id}?tab=plots` } : undefined,
+    },
+    {
+      key: "brochure",
+      label: "Add a brochure to each venture",
+      done: ventureCount > 0 && noBrochure.length === 0,
+      detail: noBrochure.length ? names(noBrochure) : undefined,
+      action: noBrochure[0] ? { label: "Add brochure", href: `/admin/ventures/${noBrochure[0].id}?tab=brochure` } : undefined,
+    },
+    {
+      key: "whatsapp",
+      label: "Set the WhatsApp number in Settings",
+      done: whatsapp,
+      action: whatsapp ? undefined : { label: "Open Settings", href: "/admin/settings" },
+    },
+  );
+  return items;
+}
+
+/* ---------------------------------------------------------------- all plots (read-only list) */
+
+export const PLOTS_PER_PAGE = 50;
+
+export type PlotListRow = {
+  id: number;
+  plotNumber: string;
+  ventureId: number;
+  ventureName: string;
+  phase: string | null;
+  sizeSqYd: number | null;
+  sizeSqFt: number | null;
+  facing: string | null;
+  dimensions: string | null;
+  priceText: string | null;
+  isCorner: boolean;
+  status: PlotStatusKey;
+};
+
+export async function listAllPlots(opts: { q?: string; status?: string; venture?: number; page?: number }) {
+  const where: Prisma.PlotWhereInput = {};
+  if (opts.venture) where.ventureId = opts.venture;
+  const q = opts.q?.trim();
+  if (q) {
+    where.OR = [
+      { plotNumber: { contains: q } },
+      { facing: { contains: q } },
+      { dimensions: { contains: q } },
+      { venture: { name: { contains: q } } },
+      { phase: { name: { contains: q } } },
+    ];
+  }
+  const filtered: Prisma.PlotWhereInput = { ...where };
+  if (opts.status && ["AVAILABLE", "BOOKED", "SOLD", "HOLD"].includes(opts.status)) filtered.status = opts.status as PlotStatusKey;
+  const page = Math.max(1, opts.page ?? 1);
+  const [total, rows, counts] = await Promise.all([
+    prisma.plot.count({ where: filtered }),
+    prisma.plot.findMany({
+      where: filtered,
+      orderBy: [{ venture: { displayOrder: "asc" } }, { ventureId: "asc" }, { sortOrder: "asc" }, { id: "asc" }],
+      skip: (page - 1) * PLOTS_PER_PAGE,
+      take: PLOTS_PER_PAGE,
+      select: {
+        id: true,
+        plotNumber: true,
+        ventureId: true,
+        sizeSqYd: true,
+        sizeSqFt: true,
+        facing: true,
+        dimensions: true,
+        priceText: true,
+        isCorner: true,
+        status: true,
+        venture: { select: { name: true } },
+        phase: { select: { name: true } },
+      },
+    }),
+    prisma.plot.groupBy({ by: ["status"], where, _count: { _all: true } }),
+  ]);
+  const byStatus = emptySummary();
+  for (const c of counts) {
+    byStatus[c.status] = c._count._all;
+    byStatus.total += c._count._all;
+  }
+  return {
+    total,
+    page,
+    pages: Math.max(1, Math.ceil(total / PLOTS_PER_PAGE)),
+    byStatus,
+    rows: rows.map(
+      (p): PlotListRow => ({
+        id: p.id,
+        plotNumber: p.plotNumber,
+        ventureId: p.ventureId,
+        ventureName: p.venture.name,
+        phase: p.phase?.name ?? null,
+        sizeSqYd: num(p.sizeSqYd),
+        sizeSqFt: num(p.sizeSqFt),
+        facing: p.facing,
+        dimensions: p.dimensions,
+        priceText: p.priceText,
+        isCorner: p.isCorner,
+        status: p.status,
+      }),
+    ),
+  };
+}
+
+/* ---------------------------------------------------------------- all documents (read-only list) */
+
+export const DOCUMENTS_PER_PAGE = 50;
+
+export type DocumentListType = DocumentTypeKey | "LEAD_BROCHURE";
+
+export type DocumentListRow = {
+  key: string;
+  title: string;
+  /** Document type, or "LEAD_BROCHURE" for the venture's lead-form brochure. */
+  type: DocumentListType;
+  ventureId: number | null;
+  ventureName: string | null;
+  url: string;
+  bytes: number | null;
+  mime: string | null;
+  updatedAt: string;
+  /** Venture editor tab that manages this file. */
+  tab: "documents" | "brochure";
+};
+
+export async function listAllDocuments(opts: { q?: string; type?: string; venture?: number; page?: number }) {
+  const [docs, brochures] = await Promise.all([
+    prisma.document.findMany({
+      where: opts.venture ? { ventureId: opts.venture } : undefined,
+      orderBy: [{ ventureId: "asc" }, { sortOrder: "asc" }, { id: "asc" }],
+      select: { id: true, title: true, type: true, url: true, bytes: true, mimeType: true, updatedAt: true, ventureId: true, venture: { select: { name: true } } },
+    }),
+    prisma.venture.findMany({
+      where: { brochureUrl: { not: null }, ...(opts.venture ? { id: opts.venture } : {}) },
+      orderBy: [{ displayOrder: "asc" }, { id: "asc" }],
+      select: { id: true, name: true, brochureUrl: true, brochureMime: true, updatedAt: true },
+    }),
+  ]);
+  let rows: DocumentListRow[] = [
+    ...brochures.map(
+      (v): DocumentListRow => ({
+        key: `b-${v.id}`,
+        title: `${v.name} brochure`,
+        type: "LEAD_BROCHURE",
+        ventureId: v.id,
+        ventureName: v.name,
+        url: v.brochureUrl!,
+        bytes: null,
+        mime: v.brochureMime,
+        updatedAt: v.updatedAt.toISOString(),
+        tab: "brochure",
+      }),
+    ),
+    ...docs.map(
+      (d): DocumentListRow => ({
+        key: `d-${d.id}`,
+        title: d.title,
+        type: d.type,
+        ventureId: d.ventureId,
+        ventureName: d.venture?.name ?? null,
+        url: d.url,
+        bytes: d.bytes,
+        mime: d.mimeType,
+        updatedAt: d.updatedAt.toISOString(),
+        tab: "documents",
+      }),
+    ),
+  ];
+  const counts: Record<DocumentListType | "all", number> = { all: rows.length, LEAD_BROCHURE: 0, APPROVAL: 0, BROCHURE: 0, LAYOUT: 0, OTHER: 0 };
+  for (const r of rows) counts[r.type]++;
+  if (opts.type && opts.type !== "all" && opts.type in counts) rows = rows.filter((r) => r.type === opts.type);
+  const q = opts.q?.trim().toLowerCase();
+  if (q) rows = rows.filter((r) => `${r.title} ${r.ventureName ?? ""}`.toLowerCase().includes(q));
+  const total = rows.length;
+  const pages = Math.max(1, Math.ceil(total / DOCUMENTS_PER_PAGE));
+  const page = Math.min(Math.max(1, opts.page ?? 1), pages);
+  return { total, page, pages, counts, rows: rows.slice((page - 1) * DOCUMENTS_PER_PAGE, page * DOCUMENTS_PER_PAGE) };
+}
