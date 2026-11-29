@@ -43,7 +43,18 @@ const toDraft = (p?: AdminPlot): Draft => ({
 
 const FACINGS = ["East", "West", "North", "South", "North-East", "North-West", "South-East", "South-West"];
 
-export default function PlotsManager({ ventureId, plots, phases = [] }: { ventureId: number; plots: AdminPlot[]; phases?: PhaseOption[] }) {
+export default function PlotsManager({
+  ventureId,
+  plots,
+  phases = [],
+  autoAdd = false,
+}: {
+  ventureId: number;
+  plots: AdminPlot[];
+  phases?: PhaseOption[];
+  /** Open the "Add plot" dialog on arrival (?tab=plots&add=1, e.g. from the dashboard "Add plots" action). */
+  autoAdd?: boolean;
+}) {
   const [phase, setPhase] = useState<string>("");
   const phaseName = (id: number | null) => phases.find((p) => p.id === id)?.name ?? "";
   const router = useRouter();
@@ -52,7 +63,14 @@ export default function PlotsManager({ ventureId, plots, phases = [] }: { ventur
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<PlotStatusKey | "">("");
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [editing, setEditing] = useState<AdminPlot | "new" | null>(null);
+  const [editing, setEditing] = useState<AdminPlot | "new" | null>(autoAdd ? "new" : null);
+  // Drop ?add=1 from the address bar so a reload does not reopen the dialog.
+  useEffect(() => {
+    if (!autoAdd) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("add");
+    window.history.replaceState(window.history.state, "", url);
+  }, [autoAdd]);
   const [importing, setImporting] = useState(false);
   const [pending, start] = useTransition();
   useEffect(() => {

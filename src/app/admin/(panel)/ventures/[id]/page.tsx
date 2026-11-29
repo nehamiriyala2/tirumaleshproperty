@@ -42,7 +42,7 @@ export default async function EditVenturePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string; phase?: string }>;
+  searchParams: Promise<{ tab?: string; phase?: string; add?: string }>;
 }) {
   await requireAdmin();
   const [{ id }, sp] = await Promise.all([params, searchParams]);
@@ -134,7 +134,7 @@ export default async function EditVenturePage({
           ) : (
             <PhasesManager ventureId={v.id} phases={v.phases} />
           ))}
-        {current === "plots" && <PlotsManager ventureId={v.id} plots={v.plots} phases={phaseOptions} />}
+        {current === "plots" && <PlotsManager ventureId={v.id} plots={v.plots} phases={phaseOptions} autoAdd={sp.add === "1"} />}
         {current === "documents" && <DocumentsManager ventureId={v.id} documents={v.documents} />}
         {current === "seo" && <VentureForm key={v.updatedAt} {...formProps} sections={["seo"]} />}
       </div>

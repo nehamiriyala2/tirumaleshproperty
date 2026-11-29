@@ -25,11 +25,13 @@ import {
   getLatestEnquiries,
   getSetupChecklist,
   listVentures,
+  ventureOptions,
   type PlotSummary,
 } from "@/lib/admin-queries";
 import { PLOT_STATUSES, telHref, whatsappHref } from "@/lib/format";
 import { timeAgo } from "@/components/admin/nav";
 import { Card, CardHeader, EmptyState, PLOT_LABEL, PLOT_TONE, Skeleton, StatCard, StatusChip, btn, cx } from "@/components/admin/ui";
+import { AddPlotsButton } from "@/components/admin/ListControls";
 import { CountUp, Greeting, MarkContacted, PublishToggle, Today } from "@/components/admin/dashboard/widgets";
 
 export const metadata = { title: "Dashboard" };
@@ -41,6 +43,7 @@ const fade = (d: number) => ({ "--d": `${d}ms` }) as CSSProperties;
 
 export default async function DashboardPage() {
   const admin = await requireAdmin();
+  const ventures = await ventureOptions();
   const name = admin.name || "Administrator";
 
   return (
@@ -59,9 +62,7 @@ export default async function DashboardPage() {
           <Link href="/admin/ventures/new" className={btn.gold}>
             <Plus className="size-4" aria-hidden /> Add venture
           </Link>
-          <Link href="/admin/plots" className={btn.secondary}>
-            <LandPlot className="size-4" aria-hidden /> Add plots
-          </Link>
+          <AddPlotsButton ventures={ventures} />
           <Link href="/admin/enquiries" className={btn.secondary}>
             <Inbox className="size-4" aria-hidden /> View enquiries
           </Link>
@@ -177,7 +178,7 @@ async function PlotsByStatus() {
       />
       <div className="p-5 sm:p-6">
         {plots.total === 0 ? (
-          <EmptyState title="No plots yet" className="py-8" action={<Link href="/admin/plots" className={btn.secondary}>Add plots</Link>}>
+          <EmptyState title="No plots yet" className="py-8" action={<AddPlotsButton ventures={await ventureOptions()} />}>
             Add plots to a venture to see availability here.
           </EmptyState>
         ) : (
