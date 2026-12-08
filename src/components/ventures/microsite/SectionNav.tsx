@@ -68,7 +68,7 @@ export default function SectionNav({ items }: { items: NavItem[] }) {
       if (Math.abs(target() - window.scrollY) > 4) window.scrollTo({ top: target(), behavior: "auto" });
     };
     if ("onscrollend" in window) window.addEventListener("scrollend", settle, { once: true });
-    else window.setTimeout(settle, 900);
+    else setTimeout(settle, 900);
     history.replaceState(null, "", `#${id}`);
     setActive(id);
   };
