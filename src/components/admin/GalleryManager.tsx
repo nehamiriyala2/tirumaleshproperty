@@ -120,11 +120,14 @@ function GalleryCard({
   const confirm = useConfirm();
   const [title, setTitle] = useState(item.title);
   const [alt, setAlt] = useState(item.alt);
+  // Shown immediately when ticked; reverts if the save fails.
+  const [published, setPublished] = useState(item.published);
   const [pending, start] = useTransition();
   useEffect(() => {
     setTitle(item.title);
     setAlt(item.alt);
-  }, [item.title, item.alt]);
+    setPublished(item.published);
+  }, [item.title, item.alt, item.published]);
 
   const save = (patch: Partial<{ type: GalleryTypeKey; ventureId: number | null; published: boolean }> = {}) =>
     start(async () => {
@@ -138,21 +141,24 @@ function GalleryCard({
       if (r.ok) {
         toast.success(r.message ?? "Saved");
         onChanged();
-      } else toast.error(r.error);
+      } else {
+        setPublished(item.published);
+        toast.error(r.error);
+      }
     });
   const textChanged = title !== item.title || alt !== item.alt;
 
   return (
-    <SortableItem id={item.id} as="li" label={`Reorder ${item.title}`} className={cx("overflow-hidden rounded-2xl border bg-white shadow-admin-card", item.published ? "border-slate-200" : "border-dashed border-slate-300")}>
+    <SortableItem id={item.id} as="li" label={`Reorder ${item.title}`} className={cx("overflow-hidden rounded-2xl border bg-white shadow-admin-card", published ? "border-slate-200" : "border-dashed border-slate-300")}>
       <div className="relative aspect-[4/3] bg-slate-100">
-        <Image src={item.thumb} alt={alt || item.title || "Gallery image"} fill sizes="(min-width:1280px) 30vw, (min-width:640px) 45vw, 90vw" className={cx("object-contain", !item.published && "opacity-50")} unoptimized />
+        <Image src={item.thumb} alt={alt || item.title || "Gallery image"} fill sizes="(min-width:1280px) 30vw, (min-width:640px) 45vw, 90vw" className={cx("object-contain", !published && "opacity-50")} unoptimized />
         <div className="absolute left-2 top-2 rounded-lg bg-white/90 p-0.5 shadow">
           <DragHandle />
         </div>
         <a href={item.url} target="_blank" rel="noopener noreferrer" className="absolute right-2 top-2 flex size-8 items-center justify-center rounded-lg bg-white/90 text-slate-700 shadow" aria-label="Open original">
           <ExternalLink className="size-4" />
         </a>
-        {!item.published && <span className="absolute bottom-2 left-2 rounded bg-slate-800 px-2 py-0.5 text-xs font-semibold text-white">Hidden</span>}
+        {!published && <span className="absolute bottom-2 left-2 rounded bg-slate-800 px-2 py-0.5 text-xs font-semibold text-white">Hidden</span>}
       </div>
       <div className="space-y-3 p-3">
         <Field label="Title" htmlFor={`g-${item.id}-title`}>
@@ -177,7 +183,16 @@ function GalleryCard({
         </div>
         <div className="flex items-center justify-between border-t border-slate-100 pt-3">
           <label className="flex items-center gap-2 text-sm font-medium">
-            <input type="checkbox" className="size-4 accent-navy-800" checked={item.published} disabled={pending} onChange={(e) => save({ published: e.target.checked })} />
+            <input
+              type="checkbox"
+              className="size-4 accent-navy-800"
+              checked={published}
+              disabled={pending}
+              onChange={(e) => {
+                setPublished(e.target.checked);
+                save({ published: e.target.checked });
+              }}
+            />
             Show on site
           </label>
           <button

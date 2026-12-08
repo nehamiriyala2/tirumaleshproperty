@@ -3,6 +3,8 @@ import { Manrope, Noto_Sans_Telugu, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import { SITE_URL } from "@/lib/site-url";
 import { getLang } from "@/lib/i18n/server";
+import { Suspense } from "react";
+import NavigationProgress from "@/components/NavigationProgress";
 
 const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope", display: "swap" });
 const playfair = Playfair_Display({ subsets: ["latin"], variable: "--font-playfair", display: "swap" });
@@ -29,8 +31,18 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const lang = await getLang();
   return (
-    <html lang={lang === "te" ? "te-IN" : "en-IN"} className={`${manrope.variable} ${playfair.variable} ${telugu.variable}`}>
-      <body>{children}</body>
+    <html
+      lang={lang === "te" ? "te-IN" : "en-IN"}
+      className={`${manrope.variable} ${playfair.variable} ${telugu.variable}`}
+      // Lets Next.js turn smooth scrolling off during page changes (no visible "jump" when a new page opens).
+      data-scroll-behavior="smooth"
+    >
+      <body>
+        <Suspense fallback={null}>
+          <NavigationProgress />
+        </Suspense>
+        {children}
+      </body>
     </html>
   );
 }
