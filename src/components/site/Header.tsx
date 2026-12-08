@@ -62,7 +62,7 @@ export default function Header({ settings }: { settings: SettingsDTO }) {
       </div>
 
       <header
-        className={`sticky top-0 z-50 bg-ivory/95 backdrop-blur-md transition-shadow duration-500 ${
+        className={`sticky top-0 z-50 bg-ivory transition-shadow duration-500 ${
           scrolled ? "shadow-[0_12px_30px_-18px_rgb(11_37_96_/_0.45)]" : ""
         }`}
       >

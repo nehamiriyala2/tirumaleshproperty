@@ -17,7 +17,7 @@ export default function FloatingActions({ settings }: { settings: SettingsDTO })
     <>
       <nav
         aria-label="Quick contact"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t border-navy-900/10 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-12px_rgb(6_22_58_/_0.35)] backdrop-blur lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t border-navy-900/10 bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-12px_rgb(6_22_58_/_0.35)] backdrop-blur lg:hidden"
       >
         {tel ? (
           <a href={tel} className="flex flex-col items-center gap-0.5 py-2.5 text-xs font-bold text-navy-900">

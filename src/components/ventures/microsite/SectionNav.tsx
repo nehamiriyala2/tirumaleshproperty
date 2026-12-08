@@ -44,10 +44,16 @@ export default function SectionNav({ items }: { items: NavItem[] }) {
     return () => io.disconnect();
   }, [items, top]);
 
-  // Keep the active pill visible in the scrollable bar.
+  // Keep the active pill visible in the scrollable bar. Only the bar is scrolled (sideways):
+  // element.scrollIntoView() would also cancel the page's smooth scroll mid-way.
   useEffect(() => {
-    const el = bar.current?.querySelector<HTMLElement>(`[data-id="${active}"]`);
-    el?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+    const wrap = bar.current;
+    const el = wrap?.querySelector<HTMLElement>(`[data-id="${active}"]`);
+    if (!wrap || !el) return;
+    const left = el.offsetLeft - wrap.offsetLeft;
+    if (left < wrap.scrollLeft || left + el.offsetWidth > wrap.scrollLeft + wrap.clientWidth) {
+      wrap.scrollTo({ left: Math.max(0, left - 16), behavior: "smooth" });
+    }
   }, [active]);
 
   const go = (id: string) => (e: React.MouseEvent) => {
@@ -55,8 +61,14 @@ export default function SectionNav({ items }: { items: NavItem[] }) {
     if (!el) return;
     e.preventDefault();
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const y = el.getBoundingClientRect().top + window.scrollY - top - 56;
-    window.scrollTo({ top: y, behavior: reduce ? "auto" : "smooth" });
+    const target = () => Math.max(0, el.getBoundingClientRect().top + window.scrollY - top - 56);
+    window.scrollTo({ top: target(), behavior: reduce ? "auto" : "smooth" });
+    // Images loading above can move the section while scrolling: re-aim once the scroll ends.
+    const settle = () => {
+      if (Math.abs(target() - window.scrollY) > 4) window.scrollTo({ top: target(), behavior: "auto" });
+    };
+    if ("onscrollend" in window) window.addEventListener("scrollend", settle, { once: true });
+    else window.setTimeout(settle, 900);
     history.replaceState(null, "", `#${id}`);
     setActive(id);
   };
@@ -66,7 +78,7 @@ export default function SectionNav({ items }: { items: NavItem[] }) {
   return (
     <nav
       aria-label={t("micro.nav.label")}
-      className="sticky z-40 border-b border-line bg-white/95 shadow-[0_8px_20px_-16px_rgb(6_22_58_/_0.5)] backdrop-blur-md"
+      className="sticky z-40 border-b border-line bg-white shadow-[0_8px_20px_-16px_rgb(6_22_58_/_0.5)]"
       style={{ top }}
     >
       <div className="container-x flex items-center gap-3">
